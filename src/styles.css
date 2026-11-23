@@ -437,3 +437,8 @@ input[type=tel],input[type=url],input[type=search]{background:var(--bg);border:1
   .mobile-only{display:block !important}
   main{padding-top:24px}
 }
+.side .brand .logo{width:42px;height:42px;border-radius:12px;font-size:17px}
+.side .brand b{font-size:17px}
+.side .brand small{font-size:12.5px}
+.side-label{margin-top:10px}
+@media (max-width:900px){.side .brand .logo{width:34px;height:34px;border-radius:10px;font-size:14px}}
