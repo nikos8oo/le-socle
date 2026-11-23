@@ -17,7 +17,7 @@ import AdminConsole from './views/AdminConsole'
 import Payments from './views/Payments'
 import BoxInfo from './views/BoxInfo'
 import Finance from './views/Finance'
-import { ACADEMY_URL } from './lib/academy'
+import Shell, { Brand } from './components/Shell'
 
 // Onglets du quotidien dans la barre ; la gestion de la salle dans la roue des réglages
 const OWNER_TABS = [['today', "Aujourd'hui"], ['planning', 'Planning'], ['members', 'Adhérents'], ['trials', "Séances d'essai"], ['events', 'Événements']]
@@ -34,7 +34,6 @@ export default function App() {
   const [tab, setTab] = useState('today')
   const [menu, setMenu] = useState(false)
   const [joinClash, setJoinClash] = useState(null)
-  const [gear, setGear] = useState(false)
   const [space, setSpaceRaw] = useState(() => localStorage.getItem('socle-space') || '')
   const setSpace = (v) => { setSpaceRaw(v); if (v) localStorage.setItem('socle-space', v); else localStorage.removeItem('socle-space') }
   const [theme, setTheme] = useState(() => localStorage.getItem('socle-theme') || '')
@@ -134,7 +133,7 @@ export default function App() {
     return (
       <div className="authwrap">
         <div className="authcard">
-          <div className="brand dark"><span className="logo">DS</span><span className="name"><b>Drill's &amp; Skills</b><small>Box</small></span></div>
+          <Brand dark />
           <h1>Lien d'inscription adhérent</h1>
           <p>Tu as ouvert le lien d'inscription de <b>{joinClash.name}</b>, mais tu es connecté avec ton compte <b>{joinClash.role === 'owner' ? 'owner' : 'coach'}</b> de cette salle.</p>
           <p className="sub">Ce lien sert à tes adhérents. Pour voir l'app comme eux, crée un compte adhérent avec une autre adresse e-mail (idéalement dans une fenêtre de navigation privée).</p>
@@ -144,30 +143,17 @@ export default function App() {
       </div>
     )
   }
+  const userName = session.user.user_metadata?.full_name || ''
   const effDark0 = theme ? theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
   if (!box && space === 'salle' && isAdmin) {
     return (
       <>
-        <header className="topbar">
-          <div className="tb">
-            <div className="brand"><span className="logo">DS</span><span className="name"><b>Drill's &amp; Skills</b><small>Box</small></span></div>
-            <nav className="tabs" aria-label="Navigation"><button className="on" aria-current="page">Console admin</button></nav>
-            <div className="tb-right">
-              <button className="iconbtn" title={effDark0 ? 'Version claire' : 'Version sombre'} onClick={() => { const t = effDark0 ? 'light' : 'dark'; setTheme(t); localStorage.setItem('socle-theme', t) }}>{effDark0 ? '☀' : '☾'}</button>
-              <div className="menu">
-                <button className="menubtn" onClick={() => setMenu(!menu)} aria-expanded={menu}><span className="pill neutral">Admin</span> ▾</button>
-                {menu && (
-                  <div className="menupanel" onMouseLeave={() => setMenu(false)}>
-                    <div className="sub" style={{ padding: '4px 8px' }}>{session.user.email}</div>
-                  {hasOther && <button onClick={switchSpace}>Passer à mon espace athlète</button>}
-                    <button onClick={() => { localStorage.removeItem('socle-box'); supabase.auth.signOut() }}>Se déconnecter</button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </header>
-        <AdminConsole toast={toast} onOpen={async (id) => { await loadBoxes(); setBoxId(id); localStorage.setItem('socle-box', id); setTab('today') }} />
+        <Shell label="Espace admin" items={[['admin', 'Console admin']]} current="admin" onNav={() => {}}
+          email={session.user.email} name={userName} badge="Admin" dark={effDark0} onTheme={() => { const t = effDark0 ? 'light' : 'dark'; setTheme(t); localStorage.setItem('socle-theme', t) }}
+          menuItems={(close) => hasOther && <button onClick={() => { close(); switchSpace() }}>Passer à mon espace athlète</button>}
+          onSignOut={() => { localStorage.removeItem('socle-box'); supabase.auth.signOut() }}>
+          <AdminConsole toast={toast} onOpen={async (id) => { await loadBoxes(); setBoxId(id); localStorage.setItem('socle-box', id); setTab('today') }} />
+        </Shell>
         {toastNode}
       </>
     )
@@ -189,44 +175,18 @@ export default function App() {
 
   return (
     <>
-      <header className="topbar">
-        <div className="tb">
-          <div className="brand"><span className="logo">DS</span><span className="name"><b>Drill's &amp; Skills</b><small>Box</small></span></div>
-          <nav className="tabs" aria-label="Navigation">
-            {tabs.map(([k, l]) => <button key={k} aria-current={current === k ? 'page' : undefined} className={current === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
-          </nav>
-          <div className="tb-right">
-            {settingsTabs.length > 0 && (
-              <div className="menu">
-                <button className={'iconbtn gearbtn' + (inSettings ? ' on' : '')} title="Réglages de la salle" aria-label="Réglages de la salle" aria-expanded={gear} onClick={() => { setGear(!gear); setMenu(false) }}>⚙</button>
-                {gear && (
-                  <div className="menupanel gearpanel" onMouseLeave={() => setGear(false)}>
-                    <div className="sub" style={{ padding: '4px 8px' }}>Réglages de la salle</div>
-                    {settingsTabs.map(([k, l, d]) => <button key={k} className={current === k ? 'sel' : ''} onClick={() => { setTab(k); setGear(false) }}><b>{l}</b><small>{d}</small></button>)}
-                  </div>
-                )}
-              </div>
-            )}
-            <button className="iconbtn" title={effDark ? 'Version claire' : 'Version sombre'} onClick={() => { const t = effDark ? 'light' : 'dark'; setTheme(t); localStorage.setItem('socle-theme', t) }}>{effDark ? '☀' : '☾'}</button>
-            <div className="menu">
-              <button className="menubtn" onClick={() => { setMenu(!menu); setGear(false) }} aria-expanded={menu}>
-                <span className="pill neutral">{role === 'owner' ? 'Owner' : role === 'adherent' ? 'Adhérent' : 'Coach'}</span> <span className="hide-s">{box.name}</span> ▾
-              </button>
-              {menu && (
-                <div className="menupanel" onMouseLeave={() => setMenu(false)}>
-                  <div className="sub" style={{ padding: '4px 8px' }}>{session.user.email}</div>
-                  {spaceBoxes.length > 1 && spaceBoxes.map((b) => <button key={b.id} onClick={() => { setBoxId(b.id); localStorage.setItem('socle-box', b.id); setMenu(false) }}>{b.id === box.id ? '✓ ' : ''}{b.name}</button>)}
-                  <button onClick={() => { setBoxId(null); localStorage.removeItem('socle-box'); setMenu(false) }}>{space === 'athlete' ? 'Rejoindre ou changer de salle' : 'Changer de salle'}</button>
-                  {isAdmin && space === 'salle' && <button onClick={() => { setBoxId(null); localStorage.removeItem('socle-box'); setMenu(false) }}>← Console admin</button>}
-                  {hasOther && <button onClick={switchSpace}>{otherSpace === 'athlete' ? 'Passer à mon espace athlète' : 'Passer à l’espace salle'}</button>}
-                  {role !== 'adherent' && <a className="menulink" href={ACADEMY_URL} target="_blank" rel="noreferrer">🎓 DS Academy, la formation ↗</a>}
-                  <button onClick={() => { localStorage.removeItem('socle-box'); supabase.auth.signOut() }}>Se déconnecter</button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </header>
+      <Shell label={(role === 'owner' ? 'Espace owner' : role === 'adherent' ? 'Espace athlète' : 'Espace coach')} items={tabs} settings={settingsTabs} current={current} onNav={setTab}
+        email={session.user.email} name={userName} badge={(role === 'owner' ? 'Owner' : role === 'adherent' ? 'Adhérent' : 'Coach') + ' · ' + box.name}
+        dark={effDark} onTheme={() => { const t = effDark ? 'light' : 'dark'; setTheme(t); localStorage.setItem('socle-theme', t) }} academy={role !== 'adherent'}
+        menuItems={(close) => (
+          <>
+            {spaceBoxes.length > 1 && spaceBoxes.map((b) => <button key={b.id} onClick={() => { setBoxId(b.id); localStorage.setItem('socle-box', b.id); close() }}>{b.id === box.id ? '✓ ' : ''}{b.name}</button>)}
+            <button onClick={() => { setBoxId(null); localStorage.removeItem('socle-box'); close() }}>{space === 'athlete' ? 'Rejoindre ou changer de salle' : 'Changer de salle'}</button>
+            {isAdmin && space === 'salle' && <button onClick={() => { setBoxId(null); localStorage.removeItem('socle-box'); close() }}>← Console admin</button>}
+            {hasOther && <button onClick={() => { close(); switchSpace() }}>{otherSpace === 'athlete' ? 'Passer à mon espace athlète' : 'Passer à l’espace salle'}</button>}
+          </>
+        )}
+        onSignOut={() => { localStorage.removeItem('socle-box'); supabase.auth.signOut() }}>
       <main>
         <div className="head">{box.logo_url && <img className="headlogo" src={box.logo_url} alt="" />}<h1 className="boxname">{box.name}</h1>{box.is_demo && <span className="pill warn">Mode démo</span>}{inSettings && <span className="crumb">⚙ Réglages · {inSettings[1]}</span>}</div>
         {error && <p className="notice">Erreur de chargement : {error} <button className="btn small ghost" onClick={reload}>Réessayer</button></p>}
@@ -246,6 +206,7 @@ export default function App() {
           </>
         )}
       </main>
+      </Shell>
       {toastNode}
     </>
   )

@@ -62,10 +62,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .syncdot{font-size:0;width:9px;height:9px;border-radius:99px;background:var(--sage);display:inline-block}
 .syncdot.good{background:#6CC59A}.syncdot.warn{background:#E3B155}.syncdot.bad{background:#EE8B79}
 .menubtn.prof .pill{font-size:11px;padding:1px 8px}
-main{max-width:1200px;margin:0 auto;padding:22px clamp(14px,2.4vw,28px) 56px;display:flex;flex-direction:column;gap:18px;min-width:0}
+main{max-width:1180px;margin:0 auto;padding:40px clamp(16px,4vw,48px) 64px;display:flex;flex-direction:column;gap:18px;min-width:0}
 .head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
 .head p{margin:0;color:var(--muted);font-size:14px}
-.boxname{all:unset;font-family:var(--display);font-size:30px;font-weight:800;letter-spacing:-.01em;border-bottom:1px dashed transparent;min-width:4ch;field-sizing:content}
+.boxname{all:unset;font-family:var(--display);font-size:clamp(28px,3.4vw,40px);font-weight:800;letter-spacing:-.02em;border-bottom:1px dashed transparent;min-width:4ch;field-sizing:content}
 .boxname:hover,.boxname:focus{border-bottom-color:var(--sage)}
 .notice{background:var(--sand-soft);border-radius:10px;padding:8px 12px;font-size:13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .notice[hidden]{display:none}
@@ -395,3 +395,45 @@ input[type=tel],input[type=url],input[type=search]{background:var(--bg);border:1
 .learnlink:hover{filter:brightness(.97);text-decoration:underline}
 .menupanel a.menulink{cursor:pointer;padding:8px;border-radius:8px;font-size:14px;color:var(--ink);text-decoration:none}
 .menupanel a.menulink:hover{background:var(--accent-soft)}
+
+/* ---- Mise en page commune avec la Drill's & Skills Academy : barre latérale noire ---- */
+.shell{display:flex;min-height:100vh}
+.content{flex:1;min-width:0}
+.side{position:sticky;top:0;height:100vh;width:256px;flex-shrink:0;display:flex;flex-direction:column;gap:8px;padding:16px;background:#050505;color:#fff;overflow-y:auto}
+.side .brand{padding:8px}
+.side .brand .name small{opacity:.55}
+.side-label{padding:2px 8px 0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.3)}
+.side-nav{display:flex;flex-direction:column;gap:3px;margin-top:16px}
+.side-sep{margin:18px 8px 6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.3)}
+.navbtn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:12px;font-size:14px;font-weight:500;color:rgba(255,255,255,.6);white-space:nowrap;text-decoration:none;transition:background .15s,color .15s}
+.navbtn:hover{background:rgba(255,255,255,.05);color:#fff}
+.navbtn.on{background:rgba(255,255,255,.1);color:#fff}
+.navbtn:focus-visible{outline:2px solid #d1ec2d}
+.navbtn .ext{margin-left:auto;opacity:.5}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:3px;padding-top:16px}
+.usercard{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;margin-top:6px;padding:12px;border-radius:14px;background:rgba(255,255,255,.05)}
+.usercard:hover{background:rgba(255,255,255,.09)}
+.usercard .avatar{display:grid;place-items:center;width:34px;height:34px;border-radius:99px;background:#d1ec2d;color:#050505;font-weight:700;font-size:13px;flex-shrink:0}
+.usercard .who{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.25}
+.usercard .who b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.usercard .who small{font-size:11.5px;color:rgba(255,255,255,.45);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.usercard .chev{color:rgba(255,255,255,.4);flex-shrink:0}
+.usermenu{position:relative}
+.menupanel.up{position:absolute;bottom:calc(100% + 8px);left:0;right:0;margin:0}
+.mobile-only{display:none !important}
+:root[data-theme="dark"] .side{border-right:1px solid #1d1c21}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .side{border-right:1px solid #1d1c21}}
+@media (max-width:900px){
+  .shell{flex-direction:column}
+  .side{position:sticky;top:0;z-index:20;height:auto;width:100%;flex-direction:row;align-items:center;gap:6px;padding:8px 10px;overflow:visible}
+  .side-top{flex-shrink:0}.side .brand{padding:0 4px}.side .brand .name,.side-label,.side-sep{display:none}
+  .side-nav{flex-direction:row;margin:0;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+  .side-nav::-webkit-scrollbar{display:none}
+  .navbtn{width:auto;padding:8px 10px;gap:7px;font-size:13px}
+  .side-foot{margin:0;padding:0;flex-direction:row}
+  .side-foot>.navbtn{display:none}
+  .usercard{margin:0;padding:4px;background:transparent}.usercard .who,.usercard .chev{display:none}
+  .menupanel.up{position:fixed;top:56px;bottom:auto;right:10px;left:auto;min-width:240px}
+  .mobile-only{display:block !important}
+  main{padding-top:24px}
+}
