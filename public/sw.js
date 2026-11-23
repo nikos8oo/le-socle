@@ -1,7 +1,7 @@
 // Service worker minimal : rend l'app installable et garde la coquille en cache.
 // Les données passent toujours par le réseau (Supabase).
-const CACHE = 'le-socle-v4'
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg']
+const CACHE = 'le-socle-v5'
+const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon-ds.svg']
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))
