@@ -178,22 +178,27 @@ async function copy(text, toast, msg) {
 
 // Logo et couleurs : même bloc à la création et dans « Gérer »
 function BrandFields({ name, logo, onFile, onRemove, colors, setColors, hint, toast }) {
-  const pick = (e) => {
+  const [up, setUp] = useState(false)
+  const [err, setErr] = useState('')
+  const pick = async (e) => {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
     const bad = logoProblem(file)
-    if (bad) return toast(bad)
-    onFile(file)
+    if (bad) return setErr(bad)
+    setErr(''); setUp(true)
+    try { await onFile(file) } catch (x) { setErr('Le logo n’est pas passé : ' + (x.message || 'erreur') + '. Réessaie.') }
+    setUp(false)
   }
   return (
     <div className="stack full" style={{ gridColumn: '1 / -1' }}>
       <p className="phase" style={{ margin: 0 }}>Son espace</p>
       <div className="row">
         <div className="logobox" style={{ width: 64, height: 64 }}>{logo ? <img src={logo} alt="" /> : <span className="logoph" style={{ fontSize: 22 }}>{(name || '?').slice(0, 2).toUpperCase()}</span>}</div>
-        <label className="btn small ghost" style={{ display: 'inline-block' }}>{logo ? 'Changer le logo' : 'Ajouter son logo'}<input type="file" accept="image/png,image/jpeg" hidden onChange={pick} /></label>
+        <label className="btn small ghost" style={{ display: 'inline-block' }}>{up ? 'Envoi…' : logo ? 'Changer le logo' : 'Ajouter son logo'}<input type="file" disabled={up} accept="image/png,image/jpeg" hidden onChange={pick} /></label>
         {logo && <button type="button" className="btn small ghost" onClick={onRemove}>Retirer</button>}
       </div>
+      {err && <p className="notice" role="alert">{err}</p>}
       <BrandColors value={colors} onChange={setColors} name={name} logo={logo} suggestion={hint} />
     </div>
   )
@@ -289,11 +294,14 @@ function ManageBox({ box, toast, onClose, onChange, onOpen, onToggleModule }) {
     })
   }, [box.id])
   async function onFile(x) {
-    try { setLogo(await uploadLogo(box.id, x, logo)); setHint(await logoColor(x).catch(() => null)); toast('Logo mis à jour') } catch (err) { toast(err.message || String(err)) }
+    setLogo(await uploadLogo(box.id, x, logo))
+    setHint(await logoColor(x).catch(() => null))
+    toast('Logo enregistré')
+    onChange()
   }
   async function onRemove() {
     if (!window.confirm('Retirer le logo ?')) return
-    try { await removeLogo(box.id, logo); setLogo('') } catch (err) { toast(err.message || String(err)) }
+    try { await removeLogo(box.id, logo); setLogo(''); onChange() } catch (err) { toast(err.message || String(err)) }
   }
 
   const load = useCallback(async () => {
