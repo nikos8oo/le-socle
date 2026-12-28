@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { JOURS, fmt, today } from '../lib/dates'
+import { JOURS, addDays, fmt, today } from '../lib/dates'
 import { PALETTE } from '../lib/method'
 import { IGNORE, ROLES, detect, findCoach, findTrials, findVisits, guessType, isTrial, norm, plan, readFile, sessions, topCoach } from '../lib/importSheet'
 import { Modal } from './ui'
@@ -72,7 +72,7 @@ function Review({ sheet, onClose, box, data, types, reload, onBoxChange, toast, 
   const target = (f) => { const c = choice(f); return c === NEW ? f.name.slice(0, 60) : c }
   const map = Object.fromEntries(found.map((f) => [f.key, target(f)]))
   const p = plan(read.list, data.courses, map)
-  const trials = useMemo(() => findTrials(read.people, { trials: data.trials, members: data.members, courses: data.courses, coaches: data.coaches }), [read, data])
+  const trials = useMemo(() => findTrials(read.people, { trials: data.trials, members: data.members, courses: data.courses, coaches: data.coaches, since: addDays(today(), -365) }), [read, data])
   const visits = useMemo(() => findVisits(read.people, data.members), [read, data])
   const verdict = (x) => trialSet[x.key] ?? (x.back ? 'oui' : 'att')
   const newTrials = trials.filter((x) => verdict(x) !== IGNORE)
@@ -116,7 +116,7 @@ function Review({ sheet, onClose, box, data, types, reload, onBoxChange, toast, 
         }
       }
       for (let i = 0; i < att.length; i += 500) must(await supabase.from('attendance').upsert(att.slice(i, i + 500)))
-      if (newTrials.length) must(await supabase.from('trials').insert(newTrials.map((x) => ({ box_id: box.id, day: x.day, prospect: x.who, coach_id: x.coach_id, result: verdict(x) }))))
+      if (newTrials.length) must(await supabase.from('trials').insert(newTrials.map((x) => ({ box_id: box.id, day: x.day, prospect: x.short, coach_id: x.coach_id, result: verdict(x) }))))
       const byDay = {}
       visits.forEach((v) => (byDay[v.day] = byDay[v.day] || []).push(v.id))
       for (const [day, ids] of Object.entries(byDay)) for (let i = 0; i < ids.length; i += 100) must(await supabase.from('members').update({ last_visit: day }).in('id', ids.slice(i, i + 100)))
@@ -190,11 +190,11 @@ function Review({ sheet, onClose, box, data, types, reload, onBoxChange, toast, 
 
           {trials.length > 0 && <div>
             <p className="phase">Séances d’essai repérées</p>
-            <p className="sub">Repérées grâce aux mots « essai » ou « découverte ». « Inscrit » est proposé quand la personne est revenue ensuite, ou a une fiche adhérent : corrige si besoin.</p>
+            <p className="sub">Repérées grâce aux mots « essai » ou « découverte ». « Inscrit » est proposé quand la personne est revenue ensuite, ou a une fiche adhérent : corrige si besoin. Seuls le prénom et l’initiale sont enregistrés.</p>
             {trials.map((x) => (
               <div className="prow" key={x.key}>
-                <div style={{ flex: 1, minWidth: 160 }}><b>{x.who}</b><div className="sub">{fmt(x.day)} · {x.coach_id ? (data.coaches.find((c) => c.id === x.coach_id) || {}).name : 'coach à préciser'}</div></div>
-                <select aria-label={'Résultat de l’essai de ' + x.who} value={verdict(x)} onChange={(e) => setTrialSet({ ...trialSet, [x.key]: e.target.value })}>
+                <div style={{ flex: 1, minWidth: 160 }}><b>{x.short}</b><div className="sub">{fmt(x.day)} · {x.coach_id ? (data.coaches.find((c) => c.id === x.coach_id) || {}).name : 'coach à préciser'}</div></div>
+                <select aria-label={'Résultat de l’essai de ' + x.short} value={verdict(x)} onChange={(e) => setTrialSet({ ...trialSet, [x.key]: e.target.value })}>
                   <option value="att">En attente</option><option value="oui">Inscrit</option><option value="non">Pas inscrit</option><option value={IGNORE}>Ne pas importer</option>
                 </select>
               </div>

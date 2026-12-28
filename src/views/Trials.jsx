@@ -56,10 +56,10 @@ export default function Trials({ box, role, data, reload, toast, log, myCoach })
   return (
     <div className="stack">
       <div className="card">
-        <div><h2>{role === 'owner' ? "Séances d'essai & transformation" : 'Mes séances d\'essai'}</h2><p className="sub">Note chaque essai et le coach qui l'a encadré. Le taux de transformation se calcule tout seul. Cible : 80 %, soit 8 essais sur 10.</p>{role === 'owner' && <LearnLink k="trials" />}</div>
+        <div><h2>{role === 'owner' ? "Séances d'essai & transformation" : 'Mes séances d\'essai'}</h2><p className="sub">Note chaque essai et le coach qui l'a encadré. Le taux de transformation se calcule tout seul. Cible : 80 %, soit 8 essais sur 10. Un an après un essai sans inscription, le nom est effacé automatiquement.</p>{role === 'owner' && <LearnLink k="trials" />}</div>
         <form className="form" onSubmit={add}>
           <label>Date<input type="date" value={f.day} max={t} onChange={(e) => setF({ ...f, day: e.target.value })} required /></label>
-          <label>Prénom du prospect<input value={f.prospect} onChange={(e) => setF({ ...f, prospect: e.target.value })} placeholder="Ex. : Julien" /></label>
+          <label>Prénom du prospect<input value={f.prospect} onChange={(e) => setF({ ...f, prospect: e.target.value })} placeholder="Ex. : Julien M." /></label>
           {role === 'owner' && <label>Coach du cours<select value={f.coach_id} onChange={(e) => setF({ ...f, coach_id: e.target.value })}>{data.coaches.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
           <label>Résultat<select value={f.result} onChange={(e) => setF({ ...f, result: e.target.value })}><option value="att">En attente</option><option value="oui">Inscrit</option><option value="non">Pas inscrit</option></select></label>
           <div className="row end"><button className="btn">Ajouter l'essai</button></div>

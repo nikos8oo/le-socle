@@ -161,6 +161,21 @@ export function detect(sheets) {
   return best
 }
 
+/**
+ * « Julie M. » : ce qui est enregistré à la place du nom complet (RGPD, minimisation).
+ * `last` vide quand le fichier n'a qu'une colonne : le NOM en majuscules ou le titre « Nom Prénom » donne l'ordre.
+ */
+export function shortName(full, first, last, title = '') {
+  const cut = (f, l) => (f + (l ? ' ' + l.trim()[0].toUpperCase() + '.' : '')).slice(0, 60)
+  if (first && last) return cut(first, last)
+  const w = full.trim().split(/\s+/)
+  if (w.length < 2) return full.slice(0, 60)
+  const caps = (x) => /[A-ZÀ-Ý]{2}/.test(x) && x === x.toUpperCase()
+  const given = w.filter((x) => !caps(x)), family = w.filter(caps)
+  if (given.length && family.length) return cut(given.join(' '), family[0])
+  return /^nom\b.*prenom/.test(norm(title)) ? cut(w.slice(1).join(' '), w[0]) : cut(w[0], w[1])
+}
+
 const TRIAL = /\bessais?\b|decouverte|\btrial\b/
 export const isTrial = (v) => TRIAL.test(norm(v))
 
@@ -183,8 +198,9 @@ export function sessions(rows, header, cols, before) {
     if (counted) { s.present += toCount(at(r, 'count')) || 0; s.cap = Math.max(s.cap, toCap(at(r, 'count')) || 0) }
     else if (!isSet(cols.status) || came(at(r, 'status'))) {
       s.present++
-      const who = [at(r, 'first'), at(r, 'person')].filter((v) => !blank(v)).map((v) => String(v).trim()).join(' ').slice(0, 80)
-      if (who) people.push({ day, time, who, coach, trial: r.some((v, i) => i !== cols.person && i !== cols.first && i !== cols.coach && typeof v === 'string' && isTrial(v)) })
+      const [first, last] = ['first', 'person'].map((k) => (blank(at(r, k)) ? '' : String(at(r, k)).trim()))
+      const who = (first + ' ' + last).trim().slice(0, 80)
+      if (who) people.push({ day, time, who, short: shortName(who, first, last, rows[header][cols.person]), coach, trial: r.some((v, i) => i !== cols.person && i !== cols.first && i !== cols.coach && typeof v === 'string' && isTrial(v)) })
     }
     s.cap = Math.max(s.cap, toCount(at(r, 'capacity')) || 0)
     map.set(k, s)
@@ -228,7 +244,8 @@ export function plan(list, courses, names) {
 
 const words = (s) => norm(s).split(/[^a-z0-9]+/).filter(Boolean).sort()
 const same = (a, b) => a.length > 0 && a.join(' ') === b.join(' ')
-const within = (a, b) => a.length > 0 && a.every((w) => b.includes(w))
+// une initiale (« Julie M. ») vaut pour le mot qui commence par elle
+const within = (a, b) => a.length > 0 && a.every((w) => (w.length === 1 && !/\d/.test(w) ? b.some((x) => x.startsWith(w)) : b.includes(w)))
 
 /** Fiche coach correspondant au nom lu (« Léa » ou « Léa Martin »), seulement s'il n'y a qu'un candidat. */
 export function findCoach(name, coaches) {
@@ -241,15 +258,16 @@ export function findCoach(name, coaches) {
 export const topCoach = (tally) => (Object.entries(tally || {}).sort((a, b) => b[1] - a[1])[0] || [''])[0]
 
 /** Séances d'essai du fichier pas encore notées. `back` : la personne est revenue ensuite, ou a une fiche adhérent. */
-export function findTrials(people, { trials, members, courses, coaches }) {
+export function findTrials(people, { trials, members, courses, coaches, since }) {
   const out = []
-  for (const p of people.filter((x) => x.trial)) {
+  // les essais de plus d'un an ne sont pas repris : leur nom serait aussitôt effacé
+  for (const p of people.filter((x) => x.trial && (!since || x.day >= since))) {
     const w = words(p.who)
     const known = trials.some((t) => t.day === p.day && t.prospect && (within(words(t.prospect), w) || within(w, words(t.prospect))))
     if (known || out.some((t) => t.day === p.day && same(words(t.who), w))) continue
     const slot = courses.filter((c) => c.weekday === wdOf(p.day) && c.start_time.slice(0, 5) === p.time)
     out.push({
-      key: p.day + '|' + w.join(' '), day: p.day, who: p.who,
+      key: p.day + '|' + w.join(' '), day: p.day, who: p.who, short: p.short,
       coach_id: findCoach(p.coach, coaches) || (!p.coach && slot.length === 1 ? slot[0].coach_id : null) || null,
       back: people.some((x) => !x.trial && x.day > p.day && same(words(x.who), w)) || members.some((m) => same(words(m.name), w)),
     })
