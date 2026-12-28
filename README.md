@@ -74,6 +74,10 @@ Onglet **Planning** (owner) : déposer l'export du logiciel de réservation. Une
 
 **Séances d'essai** (owner) : pour chaque coach, au choix de l'owner, « Donner une prime » (`coach_bonuses`, lisible par l'owner seul) ou « Continuer la formation » (évaluer un cours avec la fiche du Note Book Coach et le respect de la Charte : 15 points, `FICHE` dans `src/lib/method.js`, ou le prévoir : rappel « Évaluer un cours de … »). Sous 5 essais terminés, le taux est affiché sans conseil.
 
+## Lien avec l'Academy
+
+`academy_coaches` et `academy_coach_stats` (migration `lien_academy`) donnent à l'Academy le taux de transformation (90 jours) et la dernière évaluation d'un coach, affichés sur son accueil de formation. Protégées par une clé : seule son empreinte est en base (`private.academy_link`). Le coach est relié à sa fiche par l'admin, dans l'Academy.
+
 ## Noms des prospects (RGPD)
 
 L'import n'enregistre que le prénom et l'initiale. Chaque nuit, `private.erase_old_prospects()` (pg_cron, tâche `effacement-prospects`) efface le nom des essais non transformés de plus d'un an, y compris dans le journal ; la date, le coach et le résultat restent. Les fiches adhérents ne sont pas concernées.
