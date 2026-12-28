@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import CoachDecision from '../components/CoachDecision'
+import Followup from '../components/Followup'
 import LearnLink from '../components/LearnLink'
 import { supabase } from '../lib/supabase'
 import { addDays, fmt, num, today } from '../lib/dates'
@@ -69,6 +70,8 @@ export default function Trials({ box, role, data, reload, toast, log, myCoach })
           <div className="row end"><button className="btn">Ajouter l'essai</button></div>
         </form>
       </div>
+
+      {role === 'coach' && myCoach && <Followup box={box} role="coach" data={data} reload={reload} toast={toast} />}
 
       <div className="grid g2 top">
         <div className="card">

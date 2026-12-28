@@ -26,7 +26,7 @@ import Shell, { Brand } from './components/Shell'
 const OWNER_TABS = [['stats', 'Tableau de bord'], ['today', "Aujourd'hui"], ['planning', 'Planning'], ['members', 'Adhérents'], ['trials', "Séances d'essai"], ['events', 'Événements']]
 const OWNER_SETTINGS = [['infos', 'Infos de la salle', 'Nom, logo, coordonnées, message de bienvenue'], ['finance', 'Rentabilité', 'Charges, salaires, revenu réel par adhérent'], ['plans', 'Formules et tarifs', 'Ce que tes adhérents achètent, demandes à valider'], ['payments', 'Paiement en ligne', 'Ton compte Stripe et l’encaissement par carte'], ['team', 'Équipe', 'Coachs, observations, accès'], ['resources', 'Ressources', 'Documents de la méthode, formation']]
 const ATH_TABS = [['book', 'Réserver'], ['mine', 'Mes réservations'], ['shop', 'Boutique']]
-const COACH_TABS = [['today', "Aujourd'hui"], ['planning', 'Planning'], ['trials', 'Mes essais'], ['events', 'Événements'], ['resources', 'Ressources']]
+const COACH_TABS = [['today', "Aujourd'hui"], ['planning', 'Planning'], ['trials', 'Mes essais et suivis'], ['events', 'Événements'], ['resources', 'Ressources']]
 
 export default function App() {
   const [session, setSession] = useState(undefined)

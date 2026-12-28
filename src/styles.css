@@ -498,3 +498,6 @@ input[type=tel],input[type=url],input[type=search]{background:var(--bg);border:1
 .adminbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:-4px}
 button.kpi{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:10px;background:var(--bg);border:1px solid transparent}
 button.kpi:hover{border-color:var(--sage)}button.kpi:focus-visible{outline:2px solid var(--accent)}
+
+.stepbtn.ok{padding:3px 6px;font-size:12px}
+.stepbtn:disabled{opacity:.45;cursor:default}

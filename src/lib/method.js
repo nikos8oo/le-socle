@@ -62,6 +62,15 @@ export const ONB_STEPS = [
   ['j60', 60, 'Ancrage du 60e jour', "L'intégrer à un événement ou un défi"],
 ]
 
+// Message prêt à copier pour chaque étape, à la place d'un envoi automatique
+export const ONB_MSG = {
+  j1: 'Salut {prenom} ! Bienvenue à {salle}. Pour ta première séance, arrive 10 minutes avant : je te présente l’équipe et je t’explique le planning.',
+  s1: 'Salut {prenom} ! Ta première semaine à {salle} est passée. Comment tu te sens ? Des courbatures, des questions ?',
+  s2: 'Salut {prenom} ! Deux semaines déjà. Tu arrives à venir deux fois par semaine ? Si les horaires coincent, dis-moi et on trouve un créneau.',
+  j30: 'Salut {prenom} ! Ça fait un mois. On prend 5 minutes après ta prochaine séance pour parler de tes premiers progrès et de ton prochain objectif ?',
+  j60: 'Salut {prenom} ! Deux mois à {salle}, bravo. J’aimerais te voir au prochain événement de la salle : tu serais partant ?',
+}
+
 // role : owner = l'owner, hc = head coach, coach = coachs en rotation, all = toute l'équipe
 export const EVT_TYPES = {
   porte: { n: 'Porte ouverte', tasks: [

@@ -81,6 +81,18 @@ Onglet owner **Tableau de bord** : chiffres du moment, puis avant / après (`box
 - **Source des essais** (`trials.source`, `brought_by`) : « Comment tu nous as connus ? », et le coach qui a fait venir la personne.
 - Démo : `private.demo_impact`.
 
+## Bilan PDF
+
+Bouton « Bilan en PDF » dans l'avant / après (`src/lib/bilan.js`, jsPDF chargé à la demande). Mêmes calculs que l'écran (`src/lib/impact.js`). Détail par coach en option, désactivé par défaut. Salle de démo : mention « Données de démonstration ».
+
+## Suivi des 60 premiers jours
+
+Table `onboarding`. Démarre par trigger quand un essai passe en « Inscrit » (`trials_onboarding`, coach de l'essai) ou à la première formule d'un nouvel adhérent (`subscriptions_z_onboarding`). Étapes `ONB_STEPS`, rappels dans « Aujourd'hui » du coach et de l'owner, message à copier (`ONB_MSG`) : aucun envoi automatique. Étape déjà dépassée de plus de 7 jours au démarrage = `passe`, sans rappel. Effacé après 180 jours.
+
+## Formation des coachs, côté owner
+
+`academy_progress` → `link_box_progress` (Academy) : avancée par mois, mises en pratique, dernière leçon. Ni e-mail, ni code, ni contenu des rendus.
+
 ## Espace personnalisé
 
 Logo (`logo_url`) et deux couleurs par salle (`boxes.brand_color`, `brand_side`), réglables par l'admin (« Nouvelle salle », « Gérer ») et par l'owner (Infos de la salle). `src/lib/brand.js` en déduit des teintes lisibles, en clair comme en sombre ; vide = couleurs Drill's & Skills. La page ouverte par le lien d'invitation prend aussi l'identité de la salle (`invitation_brand`, avec le jeton du lien). La console et les écrans communs gardent la charte.

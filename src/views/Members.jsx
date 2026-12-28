@@ -5,6 +5,7 @@ import { addDays, diffDays, fmt, today } from '../lib/dates'
 import { Empty, Modal, Pill } from '../components/ui'
 import { METHODS, STATUS, money, priceText, usageText } from '../lib/plans'
 import { useUsage } from './Plans'
+import Followup from '../components/Followup'
 import { stripeApi } from '../lib/stripe'
 
 export default function Members({ box, data, reload, toast, log, onBoxChange }) {
@@ -74,6 +75,7 @@ export default function Members({ box, data, reload, toast, log, onBoxChange }) 
 
   return (
     <div className="stack">
+      <Followup box={box} role="owner" data={data} reload={reload} toast={toast} />
       {box.booking_module && <div className="grid g2 top">
         <div className="card">
           <h2>Inscription des adhérents</h2>

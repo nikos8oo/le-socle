@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { addDays, diffDays, today } from '../lib/dates'
 import { ficheScore } from '../lib/method'
 import { Empty, Rate } from '../components/ui'
+import CoachTraining from '../components/CoachTraining'
+import { isOpen, lateSteps } from '../components/Followup'
 import Impact from './Impact'
 
 const euros = (c) => Math.round(c / 100).toLocaleString('fr-FR') + ' €'
@@ -10,7 +12,14 @@ const s = (n) => (n > 1 ? 's' : '')
 
 /** Tableau de bord d'une salle : ses chiffres du moment, puis l'avant / après de l'accompagnement. */
 export default function Dashboard(props) {
-  const { box, data, goTo } = props
+  const { box, data, goTo, isAdmin } = props
+  const [progress, setProgress] = useState(null)
+  const loadProgress = useCallback(async () => {
+    setProgress(null)
+    const { data: p, error } = await supabase.rpc('academy_progress', { p_box: box.id })
+    setProgress(error ? { error: error.message } : p)
+  }, [box.id])
+  useEffect(() => { loadProgress() }, [loadProgress])
   const [more, setMore] = useState(null)
   useEffect(() => {
     let on = true
@@ -41,6 +50,8 @@ export default function Dashboard(props) {
   const act = (more?.ret || []).reduce((a, x) => a + x.active, 0), kept = (more?.ret || []).reduce((a, x) => a + x.kept, 0)
   const pct = (a, b) => (b ? Math.round(a / b * 100) + ' %' : '—')
 
+  const follow = data.onboarding.filter((o) => isOpen(o, t)), behind = follow.filter((o) => lateSteps(o, t)).length
+
   const tiles = [
     ['members', 'Adhérents', members.length, fresh + ' nouveau' + (fresh > 1 ? 'x' : '') + ' · ' + risk + ' à relancer'],
     ['planning', 'Rétention', more ? pct(kept, act) : '…', act ? 'd’un mois à l’autre, 3 derniers mois connus' : 'dépose l’export des réservations'],
@@ -48,6 +59,7 @@ export default function Dashboard(props) {
     ['trials', 'Essais', recent.filter((e) => e.day >= addDays(t, -30)).length, 'sur les 30 derniers jours'],
     ['planning', 'Remplissage', pct(people, places), places ? 'des places, 3 derniers mois' : 'pas encore de fréquentation'],
     ['team', 'Cours évalués', pct(ev.ok, ev.n), ev.n ? 'de points efficaces, dernière évaluation' : 'aucune évaluation'],
+    ['members', 'Suivi 60 jours', follow.length, follow.length ? (behind ? behind + ' en retard' : 'à jour') : 'aucun nouveau en ce moment'],
     ['finance', 'Revenu mensuel', more ? euros(mrr) : '…', subs.length + ' abonnement' + s(subs.length) + ' suivi' + s(subs.length) + ' dans DS Box'],
   ]
 
@@ -68,7 +80,8 @@ export default function Dashboard(props) {
           </table></div> : <Empty>Aucun coach pour l’instant : ajoute-les dans Équipe.</Empty>}
         </div>
       )}
-      <Impact {...props} />
+      <CoachTraining p={progress} isAdmin={isAdmin} onRetry={loadProgress} />
+      <Impact {...props} progress={progress?.linked ? progress : null} />
     </div>
   )
 }
