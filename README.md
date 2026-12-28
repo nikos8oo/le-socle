@@ -66,6 +66,10 @@ Le schéma, les fonctions et les règles d'accès (RLS) sont dans `supabase/migr
 - Étape 3 : aide à la migration depuis Deciplus, abonnement Le Socle pour les salles.
 - Ensuite : suivi des nouveaux adhérents (60 jours), simulateur LTV, réunion d'équipe, document d'onboarding coach en PDF, rappels par e-mail, abonnement Stripe.
 
+## Contacter le support
+
+Bouton WhatsApp dans le menu des owners et des coachs (pas des adhérents), message prérempli avec le nom et la salle. Numéro saisi dans la console admin (table `support_contact`) ; vide = bouton masqué.
+
 ## Module réservations (par salle)
 `boxes.booking_module` : inscription des adhérents par code salle, réservation, formules en boutique, paiement en ligne.
 - Désactivé par défaut pour toute nouvelle salle (Le Socle se pose à côté du logiciel de réservation de la salle).

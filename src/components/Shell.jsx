@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   CalendarDays, Sun, CalendarRange, Users, UserPlus, PartyPopper, BookOpen, Store, CreditCard, Building2, PiggyBank,
-  UsersRound, Ticket, ListChecks, ShoppingBag, ShieldCheck, GraduationCap, Moon, LogOut, ChevronUp, ArrowUpRight,
+  UsersRound, Ticket, ListChecks, ShoppingBag, ShieldCheck, GraduationCap, Moon, LogOut, ChevronUp, ArrowUpRight, LifeBuoy,
 } from 'lucide-react'
 import { ACADEMY_URL } from '../lib/academy'
 
@@ -24,7 +24,7 @@ export function Brand({ dark }) {
  * Mise en page commune avec la Drill's & Skills Academy : barre latérale noire (logo, navigation, compte en bas),
  * contenu sur fond gris clair. Sur mobile, la barre passe en haut et la navigation défile horizontalement.
  */
-export default function Shell({ label, items, settings = [], current, onNav, email, name, badge, dark, onTheme, academy, menuItems, onSignOut, children }) {
+export default function Shell({ label, items, settings = [], current, onNav, email, name, badge, dark, onTheme, academy, support, menuItems, onSignOut, children }) {
   const [open, setOpen] = useState(false)
   const NavBtn = ([k, l, d]) => {
     const I = ICONS[k] || BookOpen
@@ -50,6 +50,9 @@ export default function Shell({ label, items, settings = [], current, onNav, ema
           {academy && (
             <a className="navbtn" href={ACADEMY_URL} target="_blank" rel="noreferrer"><GraduationCap size={17} /> <span>DS Academy</span> <ArrowUpRight size={14} className="ext" /></a>
           )}
+          {support && (
+            <a className="navbtn" href={support} target="_blank" rel="noreferrer" title="Écrire à Drill's &amp; Skills sur WhatsApp"><LifeBuoy size={17} /> <span>Contacter le support</span> <ArrowUpRight size={14} className="ext" /></a>
+          )}
           <button className="navbtn" onClick={onTheme}>{dark ? <Sun size={17} /> : <Moon size={17} />} <span>{dark ? 'Version claire' : 'Version sombre'}</span></button>
           <div className="menu usermenu">
             <button className="usercard" onClick={() => setOpen(!open)} aria-expanded={open}>
@@ -62,6 +65,7 @@ export default function Shell({ label, items, settings = [], current, onNav, ema
                 <div className="sub" style={{ padding: '4px 8px' }}>{email}</div>
                 {menuItems?.(() => setOpen(false))}
                 {academy && <a className="menulink mobile-only" href={ACADEMY_URL} target="_blank" rel="noreferrer">🎓 DS Academy, la formation ↗</a>}
+                {support && <a className="menulink mobile-only" href={support} target="_blank" rel="noreferrer">💬 Contacter le support ↗</a>}
                 <button className="mobile-only" onClick={() => { onTheme(); setOpen(false) }}>{dark ? 'Version claire' : 'Version sombre'}</button>
                 <button onClick={onSignOut}><LogOut size={14} style={{ verticalAlign: '-2px' }} /> Se déconnecter</button>
               </div>

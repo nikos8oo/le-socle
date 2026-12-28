@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './lib/supabase'
 import { useBox } from './lib/useBox'
+import { supportLink, useSupport } from './lib/support'
 import Auth from './components/Auth'
 import BoxPicker from './components/BoxPicker'
 import { useToast } from './components/ui'
@@ -125,6 +126,8 @@ export default function App() {
   const role = box ? (box.myRole === 'coach' ? 'coach' : box.myRole === 'adherent' ? 'adherent' : 'owner') : null
   const { data, error, reload, log } = useBox(box && role !== 'adherent' ? box.id : null)
 
+  const [supportNumber] = useSupport(!!box && role !== 'adherent')
+
   if (session === undefined) return <div className="loading">Chargement…</div>
   if (!session || recovery) return <Auth recovery={recovery} space={space} setSpace={setSpace} onRecovered={() => { setRecovery(false); toast('Mot de passe mis à jour') }} />
   if (!space) return <div className="loading">Chargement…</div>
@@ -178,6 +181,7 @@ export default function App() {
       <Shell label={(role === 'owner' ? 'Espace owner' : role === 'adherent' ? 'Espace athlète' : 'Espace coach')} items={tabs} settings={settingsTabs} current={current} onNav={setTab}
         email={session.user.email} name={userName} badge={(role === 'owner' ? 'Owner' : role === 'adherent' ? 'Adhérent' : 'Coach') + ' · ' + box.name}
         dark={effDark} onTheme={() => { const t = effDark ? 'light' : 'dark'; setTheme(t); localStorage.setItem('socle-theme', t) }} academy={role !== 'adherent'}
+        support={role !== 'adherent' ? supportLink(supportNumber, { name: userName, box: box.name }) : null}
         menuItems={(close) => (
           <>
             {spaceBoxes.length > 1 && spaceBoxes.map((b) => <button key={b.id} onClick={() => { setBoxId(b.id); localStorage.setItem('socle-box', b.id); close() }}>{b.id === box.id ? '✓ ' : ''}{b.name}</button>)}

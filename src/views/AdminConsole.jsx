@@ -4,6 +4,7 @@ import { fmt } from '../lib/dates'
 import { money } from '../lib/plans'
 import { Empty, Modal, Pill } from '../components/ui'
 import { stripeApi } from '../lib/stripe'
+import { useSupport, waNumber } from '../lib/support'
 
 const STATUS = { pilote: ['warn', 'Pilote'], active: ['good', 'Active'], suspendue: ['bad', 'Suspendue'], archivee: ['neutral', 'Archivée'] }
 const ago = (ts) => {
@@ -109,9 +110,42 @@ export default function AdminConsole({ toast, onOpen }) {
         {!list.length && <Empty>Aucune salle.</Empty>}
       </div>
 
+      <SupportCard toast={toast} />
+
       {creating && <NewBox toast={toast} onClose={() => setCreating(false)} onDone={() => { setCreating(false); load() }} />}
       {sel && <ManageBox box={sel} toast={toast} onClose={() => setSel(null)} onChange={load} onOpen={onOpen} onToggleModule={() => toggleModule(sel)} />}
     </main>
+  )
+}
+
+// Numéro WhatsApp du bouton « Contacter le support » affiché aux owners et aux coachs
+function SupportCard({ toast }) {
+  const [saved, reload] = useSupport(true)
+  const [draft, setDraft] = useState(null)
+  const value = draft ?? saved ?? ''
+  const invalid = !!value.trim() && !waNumber(value)
+  async function save(e) {
+    e.preventDefault()
+    const v = value.trim() || null
+    const { error } = await supabase.from('support_contact').upsert({ id: true, whatsapp: v, updated_at: new Date().toISOString() })
+    if (error) return toast(error.message)
+    await reload()
+    setDraft(null)
+    toast(v ? 'Numéro du support enregistré' : 'Bouton « Contacter le support » masqué')
+  }
+  return (
+    <form className="card" onSubmit={save}>
+      <div className="spread">
+        <div style={{ flex: 1, minWidth: 220 }}>
+          <h2>Contacter le support</h2>
+          <p className={'sub' + (invalid ? ' warntxt' : '')}>{invalid ? 'Numéro incomplet : vérifie les chiffres.' : 'Ton numéro WhatsApp : les owners et les coachs t’écrivent depuis leur menu. Laisse vide pour masquer le bouton.'}</p>
+        </div>
+        <div className="row">
+          <input type="tel" value={value} onChange={(e) => setDraft(e.target.value)} placeholder="06 12 34 56 78" aria-label="Numéro WhatsApp du support" />
+          <button className="btn" disabled={draft === null || invalid}>Enregistrer</button>
+        </div>
+      </div>
+    </form>
   )
 }
 
