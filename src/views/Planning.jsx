@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import ImportSheet from '../components/ImportSheet'
 import LearnLink from '../components/LearnLink'
 import { supabase } from '../lib/supabase'
 import { JOURS, addDays, diffDays, fmt, hhmm, num, today, wdOf } from '../lib/dates'
@@ -11,7 +12,7 @@ function chip(name, types) {
   return { background: p[0], color: p[1] }
 }
 
-export default function Planning({ box, role, data, reload, toast, log }) {
+export default function Planning({ box, role, data, reload, toast, log, onBoxChange }) {
   const [mode, setMode] = useState(role === 'owner' ? 'lecture' : 'grille')
   const [edit, setEdit] = useState(null)
   const [extraHours, setExtraHours] = useState([])
@@ -65,9 +66,11 @@ export default function Planning({ box, role, data, reload, toast, log }) {
     <div className="stack">
       <div className="card">
         <div className="spread">
-          <div><h2>Planning &amp; remplissage</h2><p className="sub">Le planning une fois, la fréquentation chaque jour (page Aujourd'hui), et après 3 mois une lecture claire de chaque créneau.</p>{role === 'owner' && <LearnLink k="planning" />}</div>
+          <div><h2>Planning &amp; remplissage</h2><p className="sub">Le planning une fois, la fréquentation en déposant ton export (ou chaque jour, page Aujourd'hui), et après 3 mois une lecture claire de chaque créneau.</p>{role === 'owner' && <LearnLink k="planning" />}</div>
           {role === 'owner' && <div className="seg">{[['grille', '1. Mon planning'], ['lecture', '2. Lecture du remplissage']].map(([k, l]) => <button key={k} className="rper" aria-pressed={mode === k} onClick={() => setMode(k)}>{l}</button>)}</div>}
         </div>
+
+        {role === 'owner' && <ImportSheet box={box} data={data} types={types} reload={reload} onBoxChange={onBoxChange} toast={toast} log={log} />}
 
         {mode === 'lecture' && role === 'owner' && (
           <div className="suivi">

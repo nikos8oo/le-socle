@@ -66,6 +66,10 @@ Le schéma, les fonctions et les règles d'accès (RLS) sont dans `supabase/migr
 - Étape 3 : aide à la migration depuis Deciplus, abonnement Le Socle pour les salles.
 - Ensuite : suivi des nouveaux adhérents (60 jours), simulateur LTV, réunion d'équipe, document d'onboarding coach en PDF, rappels par e-mail, abonnement Stripe.
 
+## Import du planning (Excel, CSV)
+
+Onglet **Planning** (owner) : déposer l'export du logiciel de réservation. Une ligne par réservation ou une ligne par séance, les colonnes sont reconnues automatiquement et modifiables. Un aperçu s'affiche avant d'enregistrer : créneaux à créer, chiffres remplacés. Lecture dans le navigateur (`src/lib/importSheet.js`) : la liste des réservations ne part pas en base. Sont enregistrés : les totaux par cours, les séances d'essai repérées (« essai », « découverte » ; prospect, coach, résultat à vérifier) et la dernière venue des adhérents déjà en fiche. Redéposer le même fichier remplace, sans doubler. Correspondances des noms de cours mémorisées dans `boxes.settings.import_noms`.
+
 ## Contacter le support
 
 Bouton WhatsApp dans le menu des owners et des coachs (pas des adhérents), message prérempli avec le nom et la salle. Numéro saisi dans la console admin (table `support_contact`) ; vide = bouton masqué.

@@ -38,9 +38,15 @@ export function useBox(boxId) {
         return [t, rows || []]
       })
     jobs.push((async () => {
-      const { data: rows, error: err } = await supabase.from('attendance').select('*').eq('box_id', boxId).gte('day', since)
-      if (err) throw err
-      return ['attendance', rows || []]
+      // par pages : l'API renvoie 1000 lignes au plus, un gros planning les dépasse sur 100 jours
+      const all = []
+      for (let from = 0; ; from += 1000) {
+        const { data: rows, error: err } = await supabase.from('attendance').select('*').eq('box_id', boxId).gte('day', since).order('day').order('course_id').range(from, from + 999)
+        if (err) throw err
+        all.push(...(rows || []))
+        if (!rows || rows.length < 1000) break
+      }
+      return ['attendance', all]
     })())
     jobs.push((async () => {
       const { data: rows, error: err } = await supabase.from('box_members').select('user_id, role, coach_id, created_at').eq('box_id', boxId)

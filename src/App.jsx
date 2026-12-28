@@ -197,7 +197,7 @@ export default function App() {
         {role === 'adherent' && !box.booking_module ? <div className="card"><h2>Réservations indisponibles</h2><p className="sub">{box.name} n'utilise pas la réservation en ligne dans DS Box. Continue de réserver tes cours avec l'outil habituel de ta salle.</p></div> : role === 'adherent' ? <Athlete box={box} tab={current} toast={toast} /> : !data ? <div className="loading">Chargement…</div> : (
           <>
             {current === 'today' && <Today {...ctx} goTo={setTab} />}
-            {current === 'planning' && <Planning {...ctx} />}
+            {current === 'planning' && <Planning {...ctx} onBoxChange={loadBoxes} />}
             {current === 'members' && <Members {...ctx} onBoxChange={loadBoxes} />}
             {current === 'plans' && <Plans {...ctx} goTo={setTab} />}
             {current === 'payments' && <Payments {...ctx} />}

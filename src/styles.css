@@ -442,3 +442,11 @@ input[type=tel],input[type=url],input[type=search]{background:var(--bg);border:1
 .side .brand small{font-size:12.5px}
 .side-label{margin-top:10px}
 @media (max-width:900px){.side .brand .logo{width:34px;height:34px;border-radius:10px;font-size:14px}}
+
+/* Import Excel / CSV du planning */
+.dropzone{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:22px 16px;margin:14px 0;border:2px dashed var(--line);border-radius:16px;cursor:pointer;transition:border-color .15s,background .15s}
+.dropzone:hover,.dropzone.over,.dropzone:focus-within{border-color:#2e5aef;background:rgba(46,90,239,.06)}
+.dropzone .sr{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.dropzone .sub{max-width:60ch}
+.droperr{color:#c23b22;font-size:13px;font-weight:600}
+.capin{width:74px}
