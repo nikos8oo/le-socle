@@ -4,7 +4,7 @@ import { Pill } from './ui'
 const ago = (ts) => { const d = diffDays(today(), iso(ts)); return d <= 0 ? 'aujourd’hui' : d === 1 ? 'hier' : 'il y a ' + d + ' j' }
 
 /** Avancée de chaque coach dans la formation (Academy). `p` : réponse de academy_progress, null = chargement, { error } = panne */
-export default function CoachTraining({ p, isAdmin, onRetry }) {
+export default function CoachTraining({ p, coaches = [], isAdmin, onRetry }) {
   if (p && !p.error && !p.linked && !isAdmin) return null
   const list = p?.coaches || [], idle = (c) => c.joined && Number(c.done) < Number(c.total) && (!c.last || diffDays(today(), iso(c.last)) > 14)
   return (
@@ -18,7 +18,7 @@ export default function CoachTraining({ p, isAdmin, onRetry }) {
                 <thead><tr><th>Coach</th><th>Avancée</th><th>Par mois</th><th>Mises en pratique</th><th>Dernière leçon</th></tr></thead>
                 <tbody>{list.map((c, i) => { const v = Number(c.total) ? Math.round(c.done / c.total * 100) : 0; return (
                   <tr key={i}>
-                    <td><b>{c.name || 'Coach à inviter'}</b></td>
+                    <td><b>{(coaches.find((x) => x.id === c.coach_id) || c).name || 'Code sans prénom'}</b></td>
                     {c.joined ? <>
                       <td style={{ minWidth: 130 }}><b>{v} %</b> <span className="sub">{c.done} sur {c.total}</span><div className="track" style={{ height: 6, marginTop: 4 }}><div className="fill" style={{ width: v + '%' }} /></div></td>
                       <td><span className="sub">{c.courses.map((m, k) => 'M' + (k + 1) + ' ' + (m.total ? Math.round(m.done / m.total * 100) : 0) + ' %').join(' · ')}</span></td>

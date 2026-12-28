@@ -80,7 +80,7 @@ export default function Dashboard(props) {
           </table></div> : <Empty>Aucun coach pour l’instant : ajoute-les dans Équipe.</Empty>}
         </div>
       )}
-      <CoachTraining p={progress} isAdmin={isAdmin} onRetry={loadProgress} />
+      <CoachTraining p={progress} coaches={data.coaches} isAdmin={isAdmin} onRetry={loadProgress} />
       <Impact {...props} progress={progress?.linked ? progress : null} />
     </div>
   )
