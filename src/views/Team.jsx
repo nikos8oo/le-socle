@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import LearnLink from '../components/LearnLink'
 import { supabase } from '../lib/supabase'
-import { diffDays, fmt, num, today } from '../lib/dates'
-import { CRITS, LVL } from '../lib/method'
+import { diffDays, fmt, today } from '../lib/dates'
+import { FICHE, LVL, POINTS, ficheScore } from '../lib/method'
 import { Empty, Modal, Pill } from '../components/ui'
 
 const ROLES = ['Head coach', 'Coach', 'Stagiaire']
@@ -14,7 +14,6 @@ export default function Team({ box, data, reload, toast, log, session, isAdmin }
   const [inv, setInv] = useState({ email: '', role: 'coach', coach_id: '' })
 
   const lastObs = (id) => data.observations.find((o) => o.coach_id === id)
-  const avg = (o) => { const v = Object.values(o.scores || {}).filter(Boolean); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null }
   const linked = (id) => data.box_members.find((m) => m.coach_id === id)
   const link = (token) => window.location.origin + '/?invite=' + token
 
@@ -58,13 +57,13 @@ export default function Team({ box, data, reload, toast, log, session, isAdmin }
   return (
     <div className="stack">
       <div className="card">
-        <div className="spread"><div><h2>L'équipe</h2><p className="sub">Une fiche par coach. Observation d'un cours complet au moins une fois par trimestre, avec la grille des 7 critères.</p><LearnLink k="team" /></div>
+        <div className="spread"><div><h2>L'équipe</h2><p className="sub">Une fiche par coach. Observation d'un cours complet au moins une fois par trimestre, avec la fiche du Note Book Coach.</p><LearnLink k="team" /></div>
           <button className="btn" onClick={() => setEdit({ name: '', role_label: 'Coach' })}>Ajouter un coach</button></div>
         <div className="grid g3">
-          {data.coaches.map((c) => { const o = lastObs(c.id), a = o && avg(o), late = !o || diffDays(t, o.day) > 92; return (
+          {data.coaches.map((c) => { const o = lastObs(c.id), a = ficheScore(o), late = !o || diffDays(t, o.day) > 92; return (
             <div className="kpi" key={c.id}>
               <div className="spread"><b className="big">{c.name}</b><span className="tag">{c.role_label}</span></div>
-              <span>{o ? 'Dernière observation : ' + fmt(o.day) + (a ? ' · moyenne ' + num(a, 1) + ' / 3' : '') : 'Jamais observé'}</span>
+              <span>{o ? 'Dernière observation : ' + fmt(o.day) + (a ? ' · ' + a.txt + ' points efficaces' : '') : 'Jamais observé'}</span>
               <span>{linked(c.id) ? <Pill cls="good">Compte relié</Pill> : <Pill>Pas encore de compte</Pill>} {late && <Pill cls="warn">Observation à prévoir</Pill>}</span>
               {c.path && <span className="sub">{c.path === 'prime' ? 'Prime à la transformation' : 'Plan de formation'}</span>}
               <div className="row"><button className="btn small" onClick={() => setObsFor(c)}>Observer un cours</button><button className="btn small ghost" onClick={() => setEdit(c)}>Modifier</button></div>
@@ -94,8 +93,8 @@ export default function Team({ box, data, reload, toast, log, session, isAdmin }
         <div className="card">
           <h3>Historique des observations</h3>
           <div className="list">
-            {data.observations.slice(0, 10).map((o) => { const c = data.coaches.find((x) => x.id === o.coach_id), a = avg(o); return (
-              <div className="prow" key={o.id}><div style={{ flex: 1 }}><b>{c ? c.name : '—'}</b><div className="sub">{fmt(o.day)} · par {o.observer || 'Owner'}{o.note ? ' · ' + o.note : ''}</div></div>{a && <Pill cls={a >= 2.5 ? 'good' : a >= 1.8 ? 'warn' : 'bad'}>{num(a, 1)} / 3</Pill>}</div>
+            {data.observations.slice(0, 10).map((o) => { const c = data.coaches.find((x) => x.id === o.coach_id), a = ficheScore(o); return (
+              <div className="prow" key={o.id}><div style={{ flex: 1 }}><b>{c ? c.name : '—'}</b><div className="sub">{fmt(o.day)} · par {o.observer || 'Owner'}{o.note ? ' · ' + o.note : ''}</div></div>{a && <Pill cls={a.cls} title="Points efficaces">{a.txt}</Pill>}</div>
             ) })}
             {!data.observations.length && <Empty>Aucune observation.</Empty>}
           </div>
@@ -128,7 +127,8 @@ export function ObsModal({ coach, box, toast, log, onClose, onSaved }) {
   const [f, setF] = useState({ day: today(), observer: 'Owner', note: '' })
   async function save(e) {
     e.preventDefault()
-    if (Object.keys(scores).length < CRITS.length) return toast('Note les 7 critères')
+    const left = POINTS.length - Object.keys(scores).length
+    if (left) return toast('Il reste ' + left + ' point' + (left > 1 ? 's' : '') + ' à cocher')
     const { error } = await supabase.from('observations').insert({ box_id: box.id, coach_id: coach.id, day: f.day, observer: f.observer.trim(), note: f.note.trim(), scores })
     if (error) return toast(error.message)
     await supabase.from('coaches').update({ last_review: f.day }).eq('id', coach.id)
@@ -143,13 +143,19 @@ export function ObsModal({ coach, box, toast, log, onClose, onSaved }) {
           <label>Date<input type="date" value={f.day} onChange={(e) => setF({ ...f, day: e.target.value })} /></label>
           <label>Observé par<input value={f.observer} onChange={(e) => setF({ ...f, observer: e.target.value })} /></label>
         </div>
-        {CRITS.map((c) => (
-          <div className="prow" key={c.k}>
-            <div style={{ flex: 1, minWidth: 180 }}><b>{c.n}</b><div className="sub">{c.d}</div></div>
-            <div className="seg">{[1, 2, 3].map((v) => <button type="button" key={v} className={'lv' + v} aria-pressed={scores[c.k] === v} onClick={() => setScores({ ...scores, [c.k]: v })}>{LVL[v]}</button>)}</div>
+        {FICHE.map((c) => (
+          <div key={c.n}>
+            <p className="phase">{c.n}</p>
+            {c.d && <p className="sub">{c.d.join(' · ')}</p>}
+            {c.items.map((i) => (
+              <div className="prow" key={i.k}>
+                <div style={{ flex: 1, minWidth: 180 }}><b>{i.n}</b>{i.d && <div className="sub">{i.d.join(' · ')}</div>}</div>
+                <div className="seg" role="group" aria-label={c.n + ' : ' + i.n}>{[1, 2].map((v) => <button type="button" key={v} className={v === 1 ? 'lv1' : 'lv3'} aria-pressed={scores[i.k] === v} onClick={() => setScores({ ...scores, [i.k]: v })}>{LVL[v]}</button>)}</div>
+              </div>
+            ))}
           </div>
         ))}
-        <label className="col">Plan d'action (1 à 2 points)<textarea value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
+        <label className="col">Note : plan d'action (1 à 2 points)<textarea value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
         <div className="row end"><button className="btn">Enregistrer l'observation</button></div>
       </form>
     </Modal>

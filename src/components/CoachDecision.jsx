@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { addDays, fmt, num, today } from '../lib/dates'
-import { CRITS } from '../lib/method'
+import { POINTS, ficheScore } from '../lib/method'
 import { Modal, Pill } from './ui'
 import { ObsModal } from '../views/Team'
 
@@ -18,8 +18,7 @@ export default function CoachDecision({ coach: c, stats, value, tone, box, data,
   const due = bonuses.filter((b) => !b.paid_on)
   const obs = data.observations.filter((o) => o.coach_id === c.id)
   const planned = data.reminders.find((r) => !r.done && r.title === evalTitle(c))
-  const avg = (o) => { const v = Object.values(o.scores || {}).filter(Boolean); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null }
-  const last = obs[0] && avg(obs[0]), before = obs[1] && avg(obs[1])
+  const last = ficheScore(obs[0]), before = ficheScore(obs[1])
   const hint = value == null ? 'Aucun essai terminé sur la période.'
     : judged < ENOUGH ? 'Seulement ' + judged + ' essai' + (judged > 1 ? 's' : '') + ' : attends un peu avant de juger.'
       : value >= 0.75 ? 'Transforme bien : une prime peut le reconnaître.' : 'Sous la cible : évalue un cours pour voir quoi travailler.'
@@ -45,7 +44,7 @@ export default function CoachDecision({ coach: c, stats, value, tone, box, data,
           <button className="btn small ghost" onClick={async () => { const { error } = await supabase.from('coach_bonuses').update({ paid_on: today() }).eq('id', b.id); done(error, 'Prime marquée comme versée') }}>Versée</button></div>
       ))}
       {!due.length && bonuses[0] && <span>Dernière prime : {euros(bonuses[0].amount_cents)}, versée le {fmt(bonuses[0].paid_on)}</span>}
-      {last != null && obs[0] && <span>Dernier cours évalué le {fmt(obs[0].day)} : {num(last, 1)} / 3{before != null && obs[1] ? ' (avant : ' + num(before, 1) + ')' : ''}</span>}
+      {last != null && obs[0] && <span>Dernier cours évalué le {fmt(obs[0].day)} : {last.txt} points efficaces{before ? ' (avant : ' + before.txt + ')' : ''}</span>}
       {planned && <span>Évaluation prévue le {fmt(planned.due)}</span>}
       <div className="row" style={{ marginTop: 8 }}>
         <button className="btn small" onClick={() => setOpen('prime')}>Donner une prime</button>
@@ -102,14 +101,14 @@ function BonusModal({ coach, bonuses, value, judged, onClose, onSave, onDelete }
 function PlanModal({ coach, obs, planned, onClose, onNow, onPlan }) {
   const [day, setDay] = useState(planned ? planned.due : addDays(today(), 7))
   const o = obs[0]
-  const weak = o ? CRITS.filter((x) => o.scores && o.scores[x.k]).sort((a, b) => o.scores[a.k] - o.scores[b.k]).filter((x) => o.scores[x.k] < 3).slice(0, 2) : []
+  const weak = o ? POINTS.filter((x) => o.scores && o.scores[x.k] === 1) : []
   return (
     <Modal title={'Continuer la formation de ' + coach.name} onClose={onClose}>
       <div className="stack">
         {o ? <div><p className="phase">À travailler depuis le dernier cours évalué</p>
           <p>{o.note || 'Pas de plan d’action noté.'}</p>
-          {weak.length > 0 && <p className="sub">Critères les plus bas : {weak.map((x) => x.n.toLowerCase()).join(', ')}.</p>}
-        </div> : <p className="sub">{coach.name} n’a pas encore été évalué. Observe un cours complet avec la fiche des {CRITS.length} critères.</p>}
+          {weak.length > 0 && <p className="sub">À perfectionner : {weak.map((x) => x.crit + ' (' + x.n.toLowerCase() + ')').join(', ')}.</p>}
+        </div> : <p className="sub">{coach.name} n’a pas encore été évalué. Observe un cours complet avec la fiche du Note Book Coach.</p>}
         <button className="btn" onClick={onNow}>Évaluer un cours maintenant</button>
         <form className="row" onSubmit={(e) => { e.preventDefault(); onPlan(day) }}>
           <label className="inline">Ou prévoir l’évaluation le <input type="date" required min={today()} value={day} onChange={(e) => setDay(e.target.value)} /></label>

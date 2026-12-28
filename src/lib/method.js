@@ -1,15 +1,44 @@
 // La méthode Drill's & Skills : critères, modèles d'événements, étapes de suivi.
 
-export const CRITS = [
-  { k: 'ens', n: 'Enseignement', d: 'Informations correctes, démonstration, progression claire' },
-  { k: 'obs', n: 'Observation', d: 'Temps pour observer, reconnaît les bons mouvements' },
-  { k: 'cor', n: 'Correction', d: 'Astuces efficaces, triage, suivi, intransigeance' },
-  { k: 'grp', n: 'Gestion du groupe', d: 'Rythme, autorité, gestion du temps, sécurité' },
-  { k: 'pre', n: 'Présence & attitude', d: 'Engagement, relations, empathie, respect' },
-  { k: 'mev', n: 'Mise en œuvre', d: 'Paliers, adaptation, échauffement et récupération' },
-  { k: 'cha', n: 'Respect de la Charte', d: 'Le cours suit le Standard de la box' },
+// Fiche d'évaluation du Note Book Coach 2.0, à l'identique : 6 critères, 14 points à cocher, 2 niveaux.
+// Enregistrée dans observations.scores : { ens1: 2, ens2: 1, … } avec 1 = À perfectionner, 2 = Efficace.
+export const FICHE = [
+  { n: 'Enseignement', items: [
+    { k: 'ens1', n: 'Informations correctes/exhaustives', d: ['Démonstration'] },
+    { k: 'ens2', n: 'Organisé/Succinct/Clair', d: ['Progression'] },
+  ] },
+  { n: 'Observation', d: ['Temps suffisant pour observer les répétitions', 'Reconnaissance des bons mouvements'], items: [
+    { k: 'obs1', n: 'Statique' },
+    { k: 'obs2', n: 'Dynamique' },
+  ] },
+  { n: 'Correction', items: [
+    { k: 'cor1', n: 'Statique', d: ['Temps suffisant pour observer les répétitions', 'Astuces efficaces'] },
+    { k: 'cor2', n: 'Dynamique', d: ['Temps suffisant pour observer les répétitions', 'Astuces efficaces'] },
+    { k: 'cor3', n: 'Priorisation/Communication', d: ['Triage', 'Suivi/Astuces durables', 'Intransigeance'] },
+  ] },
+  { n: 'Gestion du groupe', items: [
+    { k: 'grp1', n: 'Rythme/Autorité', d: ['Gestion du temps', 'Attention portée à chacun'] },
+    { k: 'grp2', n: 'Organisation', d: ['Agencement', 'Sécurité'] },
+  ] },
+  { n: 'Présence & attitude', items: [
+    { k: 'pre1', n: 'Engagement/Relations' },
+    { k: 'pre2', n: 'Empathie/Respect' },
+  ] },
+  { n: 'Mise en œuvre', d: ['Optimise l’observation', 'Développe la virtuosité'], items: [
+    { k: 'mev1', n: 'Entraînement par palier' },
+    { k: 'mev2', n: 'Adaptation appropriée' },
+    { k: 'mev3', n: 'Échauffement/récupération appropriés' },
+  ] },
 ]
-export const LVL = { 1: 'À perfectionner', 2: 'Efficace', 3: 'Référence' }
+export const POINTS = FICHE.flatMap((c) => c.items.map((i) => ({ ...i, crit: c.n })))
+export const LVL = { 1: 'À perfectionner', 2: 'Efficace' }
+/** Nombre de points « Efficace » d'une évaluation, et couleur associée. null si la fiche est vide. */
+export function ficheScore(o) {
+  const v = POINTS.map((p) => (o && o.scores ? o.scores[p.k] : 0)).filter(Boolean)
+  if (!v.length) return null
+  const ok = v.filter((x) => x === 2).length, r = ok / v.length
+  return { ok, n: v.length, txt: ok + ' / ' + v.length, cls: r >= 0.8 ? 'good' : r >= 0.5 ? 'warn' : 'bad' }
+}
 
 export const PALETTE = [
   ['#3F5A3A', '#FFFFFF'], ['#F2E64A', '#2B2A10'], ['#5B4C45', '#FFFFFF'], ['#7A3B22', '#FFFFFF'],
