@@ -123,6 +123,13 @@ export default function Today({ box, role, data, reload, log, toast, myCoach, me
         </div>
       )}
 
+      {role === 'owner' && !box.booking_module && data.courses.length > 0 && D === t && !data.attendance.some((a) => a.day >= addDays(t, -7)) && (
+        <div className="notice">
+          <span style={{ flex: 1 }}><b>Tes chiffres de la semaine manquent.</b> Dépose l’export de ton logiciel de réservation : deux minutes par semaine suffisent.</span>
+          <button className="btn small" onClick={() => goTo('planning')}>Déposer l’export</button>
+        </div>
+      )}
+
       {week.length > 0 && (
         <div className="card">
           <div className="spread"><h2>Réservations des 7 prochains jours</h2><span className="sub">{week.reduce((a, r) => a + r.booked, 0)} places réservées · mis à jour en direct</span></div>

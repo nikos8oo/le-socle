@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CoachDecision from '../components/CoachDecision'
 import LearnLink from '../components/LearnLink'
 import { supabase } from '../lib/supabase'
 import { addDays, fmt, num, today } from '../lib/dates'
@@ -47,12 +48,6 @@ export default function Trials({ box, role, data, reload, toast, log, myCoach })
     if (error) return toast(error.message)
     reload()
   }
-  async function setPath(c, path) {
-    const { error } = await supabase.from('coaches').update({ path: c.path === path ? null : path, path_since: today() }).eq('id', c.id)
-    if (error) return toast(error.message)
-    reload()
-  }
-
   return (
     <div className="stack">
       <div className="card">
@@ -97,18 +92,9 @@ export default function Trials({ box, role, data, reload, toast, log, myCoach })
       {role === 'owner' && data.coaches.length > 0 && (
         <div className="card">
           <h3>Que faire avec chaque coach ?</h3>
-          <p className="sub">Récompenser ceux qui transforment, ou faire progresser ceux qui sont en dessous.</p>
+          <p className="sub">Tu choisis pour chacun : une prime, ou la suite de la formation avec un cours évalué. Le taux est là pour t’aider, pas pour décider.</p>
           <div className="grid g3">
-            {data.coaches.map((c) => { const v = rate(per[c.id]); return (
-              <div className="kpi" key={c.id}>
-                <div className="spread"><b className="big">{c.name}</b>{v != null && <Pill cls={cls(v)}>{num(v * 100)} %</Pill>}</div>
-                <span>{v == null ? "Pas encore assez d'essais pour juger" : v >= 0.75 ? 'Transforme bien : la prime le reconnaît' : 'Sous la cible : la formation rapportera plus'}</span>
-                <div className="seg col">
-                  <button className="rper" aria-pressed={c.path === 'prime'} onClick={() => setPath(c, 'prime')}>Prime à la transformation</button>
-                  <button className="rper" aria-pressed={c.path === 'formation'} onClick={() => setPath(c, 'formation')}>Plan de formation</button>
-                </div>
-              </div>
-            ) })}
+            {data.coaches.map((c) => { const v = rate(per[c.id]); return <CoachDecision key={c.id} coach={c} stats={per[c.id]} value={v} tone={v == null ? 'neutral' : cls(v)} box={box} data={data} reload={reload} toast={toast} log={log} /> })}
           </div>
         </div>
       )}

@@ -70,6 +70,10 @@ Le schéma, les fonctions et les règles d'accès (RLS) sont dans `supabase/migr
 
 Onglet **Planning** (owner) : déposer l'export du logiciel de réservation. Une ligne par réservation ou une ligne par séance, les colonnes sont reconnues automatiquement et modifiables. Un aperçu s'affiche avant d'enregistrer : créneaux à créer, chiffres remplacés. Lecture dans le navigateur (`src/lib/importSheet.js`) : la liste des réservations ne part pas en base. Sont enregistrés : les totaux par cours, les séances d'essai repérées (« essai », « découverte » ; prénom et initiale du prospect, coach, résultat à vérifier) et la dernière venue des adhérents déjà en fiche. Redéposer le même fichier remplace, sans doubler. Correspondances des noms de cours mémorisées dans `boxes.settings.import_noms`.
 
+## Suite donnée au taux de transformation
+
+**Séances d'essai** (owner) : pour chaque coach, au choix de l'owner, « Donner une prime » (`coach_bonuses`, lisible par l'owner seul) ou « Continuer la formation » (évaluer un cours avec la grille, ou le prévoir : rappel « Évaluer un cours de … »). Sous 5 essais terminés, le taux est affiché sans conseil.
+
 ## Noms des prospects (RGPD)
 
 L'import n'enregistre que le prénom et l'initiale. Chaque nuit, `private.erase_old_prospects()` (pg_cron, tâche `effacement-prospects`) efface le nom des essais non transformés de plus d'un an, y compris dans le journal ; la date, le coach et le résultat restent. Les fiches adhérents ne sont pas concernées.

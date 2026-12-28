@@ -38,7 +38,7 @@ export default function ImportSheet(props) {
         onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]) }}>
         <input ref={input} type="file" accept=".xlsx,.xls,.csv,.txt" className="sr" disabled={busy} onChange={(e) => take(e.target.files[0])} />
         <b>{busy ? 'Lecture du fichier…' : 'Dépose ici l’export de ton logiciel de réservation'}</b>
-        <span className="sub">Excel ou CSV, ou clique pour le choisir. Planning, remplissage, séances d’essai et dernière venue des adhérents se mettent à jour. La liste des réservations reste sur ton appareil.</span>
+        <span className="sub">Une fois par semaine, en Excel ou CSV. Clique pour choisir le fichier. Planning, remplissage, séances d’essai et dernière venue des adhérents se mettent à jour. La liste des réservations reste sur ton appareil.</span>
         {err && <span className="droperr" role="alert">{err}</span>}
       </label>
       {sheet && <Review key={sheet.name + sheet.rows.length} sheet={sheet} onClose={() => setSheet(null)} {...props} />}

@@ -123,7 +123,7 @@ function CoachForm({ c, onSave, onDelete }) {
   )
 }
 
-function ObsModal({ coach, box, toast, log, onClose, onSaved }) {
+export function ObsModal({ coach, box, toast, log, onClose, onSaved }) {
   const [scores, setScores] = useState({})
   const [f, setF] = useState({ day: today(), observer: 'Owner', note: '' })
   async function save(e) {
@@ -137,7 +137,7 @@ function ObsModal({ coach, box, toast, log, onClose, onSaved }) {
     onSaved()
   }
   return (
-    <Modal title={'Observer ' + coach.name} onClose={onClose} wide>
+    <Modal title={'Évaluer un cours de ' + coach.name} onClose={onClose} wide>
       <form onSubmit={save} className="stack">
         <div className="form">
           <label>Date<input type="date" value={f.day} onChange={(e) => setF({ ...f, day: e.target.value })} /></label>

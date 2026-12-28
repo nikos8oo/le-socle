@@ -13,6 +13,7 @@ const TABLES = {
   courses: (q) => q.order('weekday').order('start_time'),
   trials: (q) => q.order('day', { ascending: false }).limit(500),
   observations: (q) => q.order('day', { ascending: false }),
+  coach_bonuses: (q) => q.order('day', { ascending: false }).order('created_at', { ascending: false }),
   events: (q) => q.order('day'),
   event_finance: (q) => q,
   event_tasks: (q) => q.order('due'),
