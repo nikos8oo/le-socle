@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './lib/supabase'
 import { useBox } from './lib/useBox'
+import { signupFn, spaceOf } from './lib/signup'
 import { supportLink, useSupport } from './lib/support'
 import Auth from './components/Auth'
 import BoxPicker from './components/BoxPicker'
@@ -31,6 +32,7 @@ const COACH_TABS = [['today', "Aujourd'hui"], ['planning', 'Planning'], ['trials
 export default function App() {
   const [session, setSession] = useState(undefined)
   const [recovery, setRecovery] = useState(false)
+  const [resetToken, setResetToken] = useState(() => new URLSearchParams(window.location.search).get('nouveau-mot-de-passe'))
   const [boxes, setBoxes] = useState(null)
   const [isAdmin, setIsAdmin] = useState(false)
   const [boxId, setBoxId] = useState(() => localStorage.getItem('socle-box') || null)
@@ -46,16 +48,16 @@ export default function App() {
   useEffect(() => {
     const p = new URLSearchParams(window.location.search)
     const inv = p.get('invite')
-    const join = p.get('rejoindre')
+    const join = p.get('rejoindre') || p.get('code')
     if (inv) { localStorage.setItem('socle-invite', inv); localStorage.setItem('socle-space', 'salle'); setSpaceRaw('salle') }
-    if (join) { localStorage.setItem('socle-join', join); localStorage.setItem('socle-space', 'athlete'); setSpaceRaw('athlete') }
+    if (join) { localStorage.setItem('socle-join', join); if (!join.includes('-')) { localStorage.setItem('socle-space', 'athlete'); setSpaceRaw('athlete') } }
     // lien direct vers un module, par exemple depuis une leçon de la formation : ?module=planning
     const mod = p.get('module')
     if (mod) setTab(mod)
     const st = p.get('stripe'), pay = p.get('paiement')
     if (st) { setTab('payments'); setTimeout(() => toast(st === 'retour' ? 'Retour de Stripe : vérification de ton compte…' : 'Lien expiré : clique à nouveau sur « Activer le paiement en ligne »'), 600) }
     if (pay) { setTab(pay === 'ok' ? 'mine' : 'shop'); setTimeout(() => toast(pay === 'ok' ? 'Paiement réussi ! Ta formule s’active dans quelques secondes.' : 'Paiement annulé : rien n’a été débité.'), 600) }
-    if (inv || join || mod || st || pay) window.history.replaceState(null, '', window.location.pathname)
+    if (inv || join || mod || st || pay || p.get('nouveau-mot-de-passe')) window.history.replaceState(null, '', window.location.pathname)
   }, [])
 
   useEffect(() => {
@@ -84,7 +86,11 @@ export default function App() {
     }
     // lien d'inscription adhérent : gardé en mémoire locale, ou dans le compte s'il a été créé ailleurs
     const jc = localStorage.getItem('socle-join') || session.user.user_metadata?.join_code
-    if (jc) {
+    if (jc && jc.includes('-')) {
+      // code coach ou owner ouvert par quelqu'un de déjà connecté
+      localStorage.removeItem('socle-join')
+      try { const r = await signupFn({ action: 'redeem', code: jc }); setSpace(spaceOf(r.role)); setBoxId(r.box_id); localStorage.setItem('socle-box', r.box_id); toast('Bienvenue chez ' + r.box_name + ' !') } catch (e) { toast(e.message) }
+    } else if (jc) {
       localStorage.removeItem('socle-join')
       const { data: already } = await supabase.from('box_members').select('role, boxes!inner(join_code, name)').eq('user_id', uid).eq('boxes.join_code', jc).maybeSingle()
       if (already && already.role !== 'adherent') {
@@ -138,7 +144,7 @@ export default function App() {
   const [supportNumber] = useSupport(!!box && role !== 'adherent')
 
   if (session === undefined) return <div className="loading">Chargement…</div>
-  if (!session || recovery) return <Auth recovery={recovery} space={space} setSpace={setSpace} onRecovered={() => { setRecovery(false); toast('Mot de passe mis à jour') }} />
+  if (!session || recovery || resetToken) return <Auth recovery={recovery} resetToken={resetToken} setSpace={setSpace} onRecovered={() => { setRecovery(false); setResetToken(null); toast('Mot de passe mis à jour') }} />
   if (!space) return <div className="loading">Chargement…</div>
   if (!boxes) return <div className="loading">Chargement de tes salles…</div>
   if (joinClash) {
@@ -172,7 +178,7 @@ export default function App() {
   }
   if (!box) {
     return <BoxPicker boxes={spaceBoxes} space={space} isAdmin={isAdmin} hasOther={hasOther} onSwitch={switchSpace} onPick={(id) => { setBoxId(id); localStorage.setItem('socle-box', id) }}
-      onCreated={async (id) => { setBoxId(id); localStorage.setItem('socle-box', id); await loadBoxes() }}
+      onCreated={async (id, sp) => { if (sp) setSpace(sp); setBoxId(id); localStorage.setItem('socle-box', id); await loadBoxes() }}
       onSignOut={() => supabase.auth.signOut()} />
   }
 

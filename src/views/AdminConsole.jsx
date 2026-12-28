@@ -6,6 +6,7 @@ import { Empty, Modal, Pill } from '../components/ui'
 import BrandColors from '../components/BrandColors'
 import { brandVars, logoColor } from '../lib/brand'
 import { logoProblem, removeLogo, uploadLogo } from '../lib/logo'
+import { signupFn } from '../lib/signup'
 import { stripeApi } from '../lib/stripe'
 import { ACADEMY_URL } from '../lib/academy'
 import { useSupport, waNumber } from '../lib/support'
@@ -124,11 +125,39 @@ export default function AdminConsole({ toast, onOpen }) {
         {!list.length && <Empty>Aucune salle.</Empty>}
       </div>
 
+      <ResetCard toast={toast} />
       <SupportCard toast={toast} />
 
       {creating && <NewBox toast={toast} onClose={() => setCreating(false)} onDone={() => { setCreating(false); load() }} />}
       {sel && <ManageBox box={sel} toast={toast} onClose={() => setSel(null)} onChange={load} onOpen={onOpen} onToggleModule={() => toggleModule(sel)} />}
     </main>
+  )
+}
+
+// Pas d'e-mail automatique : l'admin crée le lien et l'envoie lui-même
+function ResetCard({ toast }) {
+  const [email, setEmail] = useState('')
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function make(e) {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      const r = await signupFn({ action: 'reset', email })
+      const first = (r.name || '').split(' ')[0]
+      setText('Salut' + (first ? ' ' + first : '') + ' ! Voici ton lien pour choisir un nouveau mot de passe sur DS Box. Il marche une seule fois et expire vite :\n' + window.location.origin + '/?nouveau-mot-de-passe=' + encodeURIComponent(r.token))
+    } catch (x) { toast(x.message) }
+    setBusy(false)
+  }
+  return (
+    <form className="card" onSubmit={make}>
+      <div className="spread">
+        <div style={{ flex: 1, minWidth: 220 }}><h2>Mot de passe oublié</h2><p className="sub">Owner, coach ou adhérent : crée son lien et envoie-le-lui. À lui seul, car le lien ouvre son compte.</p></div>
+        <div className="row"><input type="email" required value={email} onChange={(e) => { setEmail(e.target.value); setText('') }} placeholder="son adresse e-mail" aria-label="Adresse e-mail du compte" /><button className="btn" disabled={busy}>{busy ? '…' : 'Créer le lien'}</button></div>
+      </div>
+      {text && <><textarea readOnly rows={4} value={text} aria-label="Message à envoyer" onFocus={(e) => e.target.select()} />
+        <div className="row end"><button type="button" className="btn small ghost" onClick={() => copy(text, toast, 'Message copié')}>Copier</button><a className="btn small" style={{ textDecoration: 'none' }} href={'https://wa.me/?text=' + encodeURIComponent(text)} target="_blank" rel="noreferrer">Envoyer sur WhatsApp</a></div></>}
+    </form>
   )
 }
 
@@ -164,6 +193,8 @@ function SupportCard({ toast }) {
 }
 
 const academyBox = (id) => ACADEMY_URL + '#/admin/salles/' + id
+/** Message d'accueil : un seul code pour la Box et l'Academy */
+const ownerText = (name, code) => 'Salut ! Ton espace ' + name + ' est prêt.\n\n1. Crée ton compte : ' + window.location.origin + '/?code=' + code + '\n2. Ton code : ' + code + '\n\nLe même code ouvre aussi la formation : ' + ACADEMY_URL + '#/login?code=' + code
 const codesText = (a) => a.codes + ' code' + (a.codes > 1 ? 's' : '') + ' (owner et coachs)'
 /** Crée ou met à jour la salle jumelle dans l'Academy */
 async function syncAcademy(id, opts) {
@@ -249,10 +280,11 @@ function NewBox({ toast, onClose, onDone }) {
         <div className="stack">
           <p>La salle <b>{f.name}</b> est créée{done.coaches ? ', avec ' + done.coaches + ' fiche' + (done.coaches > 1 ? 's' : '') + ' coach' : ''}.</p>
           {done.academy && (done.academy.error ? <p className="notice">Pas encore créée dans l’Academy : {done.academy.error}. Réessaie depuis « Gérer ».</p>
-            : <p className="notice">{done.academy.created ? 'Créée aussi' : 'Reliée à la salle du même nom'} dans l’Academy, avec {codesText(done.academy)}. <a href={academyBox(done.academy.id)} target="_blank" rel="noreferrer">Voir les codes ↗</a></p>)}
-          {link && <><p>Envoie ce lien à <b>{f.email}</b> : il crée son compte avec cette adresse et arrive directement dans son espace, avec son logo et ses couleurs.</p>
+            : <><p className="notice">{done.academy.created ? 'Créée aussi' : 'Reliée à la salle du même nom'} dans l’Academy, avec {codesText(done.academy)}. <a href={academyBox(done.academy.id)} target="_blank" rel="noreferrer">Voir les codes ↗</a></p>
+              {done.academy.owner_code && <div className="prow"><div style={{ flex: 1 }}><b>Code de l’owner : <span className="num">{done.academy.owner_code}</span></b><div className="sub">Le même pour la Box et l’Academy. Compte actif tout de suite, sans e-mail.</div></div><button type="button" className="btn small" onClick={() => copy(ownerText(f.name, done.academy.owner_code), toast, 'Message copié')}>Copier le message</button></div>}</>)}
+          {link && !done.academy?.owner_code && <><p>Envoie ce lien à <b>{f.email}</b> : il crée son compte avec cette adresse et arrive directement dans son espace, avec son logo et ses couleurs.</p>
           <div className="linkbox"><code>{link}</code></div></>}
-          <div className="row end">{link && <button className="btn ghost" onClick={() => copy(link, toast, 'Lien copié')}>Copier à nouveau</button>}<button className="btn" onClick={onDone}>Terminé</button></div>
+          <div className="row end">{link && !done.academy?.owner_code && <button className="btn ghost" onClick={() => copy(link, toast, 'Lien copié')}>Copier à nouveau</button>}<button className="btn" onClick={onDone}>Terminé</button></div>
         </div>
       ) : (
         <form className="form" onSubmit={save}>
@@ -367,7 +399,8 @@ function ManageBox({ box, toast, onClose, onChange, onOpen, onToggleModule }) {
 
         <div className="prow">
           <div style={{ flex: 1 }}><b>Academy</b> {academy && !academy.error && <Pill cls={academy.linked ? 'good' : 'neutral'}>{academy.linked ? 'Reliée' : 'Pas reliée'}</Pill>}
-            <div className="sub">{!academy ? 'Vérification…' : academy.error ? academy.error : academy.linked ? codesText(academy) + ', ' + academy.used + ' utilisé' + (academy.used > 1 ? 's' : '') + '. Si tu ajoutes des fiches coach, mets à jour pour créer leurs codes.' : 'Crée la même salle dans l’Academy, avec un code par fiche coach. Si une salle du même nom y existe déjà, elle est reliée.'}</div></div>
+            <div className="sub">{!academy ? 'Vérification…' : academy.error ? academy.error : academy.linked ? codesText(academy) + ', ' + academy.used + ' utilisé' + (academy.used > 1 ? 's' : '') + ' dans l’Academy. Chaque code ouvre aussi la Box. Si tu ajoutes des fiches coach, mets à jour pour créer leurs codes.' : 'Crée la même salle dans l’Academy, avec un code par fiche coach. Si une salle du même nom y existe déjà, elle est reliée.'}</div></div>
+          {academy?.owner_code && <button type="button" className="btn small ghost" onClick={() => copy(ownerText(box.name, academy.owner_code), toast, 'Message pour l’owner copié')}>Code owner : {academy.owner_code}</button>}
           {academy?.linked && <a className="btn small ghost" style={{ textDecoration: 'none' }} href={academyBox(academy.id)} target="_blank" rel="noreferrer">Voir les codes ↗</a>}
           {academy && !academy.error && <button type="button" className="btn small" disabled={syncing} onClick={sync}>{syncing ? '…' : academy.linked ? 'Mettre à jour' : 'Créer dans l’Academy'}</button>}
         </div>

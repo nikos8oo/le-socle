@@ -23,7 +23,8 @@ npm run dev
 
 - **Authentication → URL Configuration** : mettre l'adresse Vercel (ex. `https://le-socle.vercel.app`) dans *Site URL* et dans *Redirect URLs*. Sans ça, les liens d'e-mail (confirmation, mot de passe oublié) pointent vers localhost.
 - **Authentication → Emails → SMTP** : brancher un vrai expéditeur (Resend, Brevo…). L'envoi par défaut de Supabase est limité à quelques e-mails par heure.
-- **Authentication → Providers → Email** : laisser « Confirm email » activé.
+- **Authentication → Providers → Email** : laisser « Confirm email » activé. Les comptes créés par code sont actifs sans e-mail, grâce à la fonction `signup`.
+- **Authentication → Sign In / Providers** : « Allow new users to sign up » peut être coupé, l'inscription par code continue de marcher.
 
 ## Deux espaces, une seule connexion
 
@@ -100,6 +101,11 @@ Logo (`logo_url`) et deux couleurs par salle (`boxes.brand_color`, `brand_side`)
 ## Console : transformation et évaluation
 
 `admin_box_quality` : par salle, taux de transformation sur 90 jours et part de points efficaces dans la dernière évaluation de chaque coach.
+
+## Inscription par code, sans e-mail
+
+Prénom, nom, e-mail, mot de passe et un seul champ code : code de la salle (`join_code`, adhérent, si le module réservations est ouvert) ou code owner / coach, **le même que dans l'Academy**. Compte actif tout de suite. Fonction serveur `signup` (contrôle JWT coupé, accès public) → `code_info`, `claim_code`. Un code owner / coach = une personne (`used_codes`), avec la même adresse que dans l'Academy. 20 codes ratés par heure et par connexion, 300 au total. Les liens d'invitation déjà envoyés marchent toujours (`claim_invitation`).
+**L'adresse n'est pas vérifiée** : ne jamais ouvrir un droit sur la seule foi d'un e-mail. Mot de passe oublié : l'admin crée un lien dans la console.
 
 ## Salles jumelles
 

@@ -1,59 +1,67 @@
 import { useEffect, useState } from 'react'
 import { applyBrand } from '../lib/brand'
-import { Brand } from './Shell'
+import { ROLE_LBL, cleanCode, fullCode, signupFn, spaceOf } from '../lib/signup'
 import { supabase } from '../lib/supabase'
+import { Brand } from './Shell'
 
 const MSG = {
   'Invalid login credentials': 'E-mail ou mot de passe incorrect.',
-  'Email not confirmed': "Confirme d'abord ton adresse : clique sur le lien reçu par e-mail.",
-  'User already registered': 'Un compte existe déjà avec cette adresse. Connecte-toi.',
+  'Email not confirmed': 'Ce compte n’est pas encore actif. Écris à Drill’s & Skills.',
 }
 const tr = (m) => MSG[m] || m
 
-export default function Auth({ recovery, onRecovered, space, setSpace }) {
-  const [mode, setMode] = useState(recovery ? 'newpass' : localStorage.getItem('socle-join') || localStorage.getItem('socle-invite') ? 'signup' : 'login')
-  const [email, setEmail] = useState('')
-  const [pass, setPass] = useState('')
-  const [name, setName] = useState('')
+/** Connexion, création de compte par code (un seul champ pour tout le monde) et nouveau mot de passe par lien. */
+export default function Auth({ recovery, resetToken, onRecovered, setSpace }) {
+  const invite = localStorage.getItem('socle-invite')
+  const [mode, setMode] = useState(recovery || resetToken ? 'newpass' : localStorage.getItem('socle-join') || invite ? 'signup' : 'login')
+  const [f, setF] = useState({ first: '', last: '', email: '', password: '', code: cleanCode(localStorage.getItem('socle-join') || '') })
+  const [what, setWhat] = useState(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const [info, setInfo] = useState('')
-  const invited = !!localStorage.getItem('socle-invite')
-  const joining = !!localStorage.getItem('socle-join')
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
+  const go = (m) => { setMode(m); setErr('') }
+
   // lien d'invitation : accueil au nom, au logo et aux couleurs de la salle
   const [host, setHost] = useState(null)
   useEffect(() => {
-    const token = localStorage.getItem('socle-invite')
-    if (token) supabase.rpc('invitation_brand', { invite_token: token }).then(({ data }) => setHost(data?.[0] || null))
-  }, [])
+    if (invite) supabase.rpc('invitation_brand', { invite_token: invite }).then(({ data }) => setHost(data?.[0] || null))
+  }, [invite])
   useEffect(() => {
     const t = document.documentElement.getAttribute('data-theme')
-    applyBrand(space === 'salle' ? host : null, t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches)
-  }, [host, space])
+    applyBrand(host, t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches)
+  }, [host])
+
+  async function check(code) {
+    if (code.length < 4) return setWhat(null)
+    try { const r = await signupFn({ action: 'check', code }); setWhat({ code, ...r }) } catch (e) { setWhat({ code, error: e.message }) }
+  }
+  useEffect(() => {
+    if (mode === 'signup' && !invite && (fullCode(f.code) || f.code === cleanCode(localStorage.getItem('socle-join') || '-')) && what?.code !== f.code) check(f.code)
+  }, [f.code, mode]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit(e) {
     e.preventDefault()
-    setBusy(true); setErr(''); setInfo('')
+    setBusy(true); setErr('')
     try {
       if (mode === 'login') {
-        const { error } = await supabase.auth.signInWithPassword({ email, password: pass })
+        const { error } = await supabase.auth.signInWithPassword({ email: f.email.trim(), password: f.password })
         if (error) throw error
       } else if (mode === 'signup') {
-        if (pass.length < 8) throw new Error('Le mot de passe doit faire au moins 8 caractères.')
-        const { data, error } = await supabase.auth.signUp({ email, password: pass, options: { data: { full_name: name, join_code: localStorage.getItem('socle-join') || null }, emailRedirectTo: window.location.origin + (localStorage.getItem('socle-join') ? '/?rejoindre=' + localStorage.getItem('socle-join') : '') } })
+        const r = await signupFn({ action: 'create', first: f.first, last: f.last, email: f.email, password: f.password, ...(invite ? { invite } : { code: f.code }) })
+        // le compte est déjà rattaché : rien à rejouer après la connexion
+        localStorage.removeItem('socle-invite'); localStorage.removeItem('socle-join')
+        localStorage.setItem('socle-box', r.box_id)
+        setSpace(spaceOf(r.role))
+        const { error } = await supabase.auth.signInWithPassword({ email: f.email.trim(), password: f.password })
         if (error) throw error
-        if (!data.session) setInfo('Compte créé. Clique sur le lien reçu par e-mail pour confirmer ton adresse, puis reviens ici.')
-      } else if (mode === 'magic') {
-        const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin, shouldCreateUser: false } })
-        if (error) throw error
-        setInfo('Lien de connexion envoyé. Ouvre ta boîte mail sur cet appareil.')
-      } else if (mode === 'reset') {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
-        if (error) throw error
-        setInfo('E-mail envoyé : clique sur le lien pour choisir un nouveau mot de passe.')
       } else if (mode === 'newpass') {
-        if (pass.length < 8) throw new Error('Le mot de passe doit faire au moins 8 caractères.')
-        const { error } = await supabase.auth.updateUser({ password: pass })
+        if (f.password.length < 8) throw new Error('Le mot de passe doit faire au moins 8 caractères.')
+        if (resetToken) {
+          // le lien n'est utilisé qu'à l'envoi : l'aperçu WhatsApp ne peut pas le griller
+          const { error } = await supabase.auth.verifyOtp({ token_hash: resetToken, type: 'recovery' })
+          if (error) throw new Error('Ce lien a déjà servi ou a expiré. Demandes-en un nouveau.')
+        }
+        const { error } = await supabase.auth.updateUser({ password: f.password })
         if (error) throw error
         onRecovered && onRecovered()
       }
@@ -63,55 +71,37 @@ export default function Auth({ recovery, onRecovered, space, setSpace }) {
     setBusy(false)
   }
 
-  const titles = { login: 'Connexion', signup: 'Créer un compte', magic: 'Recevoir un lien de connexion', reset: 'Mot de passe oublié', newpass: 'Nouveau mot de passe' }
-  if (!space && !recovery) {
-    return (
-      <div className="authwrap">
-        <div className="authcard">
-          <div className="brand dark"><span className="logo">DS</span><span className="name"><b>Drill's &amp; Skills</b><small>Box</small></span></div>
-          <h1>Bienvenue</h1>
-          <p className="sub">Choisis ton espace.</p>
-          <div className="spacepick">
-            <button className="spacebtn" onClick={() => { setSpace('athlete'); setMode('login') }}>
-              <b>Je suis athlète</b><span>Réserver mes cours, suivre ma formule</span>
-            </button>
-            <button className="spacebtn" onClick={() => { setSpace('salle'); setMode('login') }}>
-              <b>Espace salle</b><span>Owner et coachs : piloter la box</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    )
-  }
-  const pro = space === 'salle'
-  const canSignup = !pro || invited
+  const titles = { login: 'Connexion', signup: 'Créer un compte', forgot: 'Mot de passe oublié', newpass: 'Nouveau mot de passe' }
   return (
     <div className="authwrap">
       <div className="authcard">
-        <Brand dark box={pro ? host : null} />
-        {!recovery && <div className="seg spaceseg">
-          <button className="rper" aria-pressed={!pro} onClick={() => { setSpace('athlete'); setErr(''); setInfo('') }}>Athlète</button>
-          <button className="rper" aria-pressed={pro} onClick={() => { setSpace('salle'); setErr(''); setInfo(''); if (mode === 'signup' && !invited) setMode('login') }}>Espace salle</button>
-        </div>}
+        <Brand dark box={host} />
         <h1>{titles[mode]}</h1>
-        {!pro && !joining && mode === 'signup' && <p className="sub">Crée ton compte, puis entre le code de ta salle.</p>}
-        {pro && !invited && mode !== 'newpass' && <p className="sub">Accès réservé aux salles accompagnées par Drill's &amp; Skills. Tu as reçu une invitation ? Ouvre le lien reçu par e-mail.</p>}
-        {joining && mode !== 'newpass' && <p className="notice">Bienvenue ! Crée ton compte pour réserver tes cours, ou connecte-toi si tu en as déjà un.</p>}
-        {invited && mode !== 'newpass' && <p className="notice">{host ? <>Bienvenue dans l’espace de {host.name}. </> : 'Tu as été invité dans une salle. '}Crée ton compte avec l'adresse e-mail qui a reçu l'invitation, ou connecte-toi.</p>}
-        <form onSubmit={submit} className="stack">
-          {mode === 'signup' && <label>Prénom et nom<input value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" /></label>}
-          {mode !== 'newpass' && <label>E-mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>}
-          {['login', 'signup', 'newpass'].includes(mode) && <label>Mot de passe<input type="password" value={pass} onChange={(e) => setPass(e.target.value)} required autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'login' ? undefined : 8} /></label>}
-          {err && <p className="err">{err}</p>}
-          {info && <p className="ok">{info}</p>}
-          <button className="btn" disabled={busy}>{busy ? '…' : { login: 'Se connecter', signup: 'Créer mon compte', magic: 'Envoyer le lien', reset: "Envoyer l'e-mail", newpass: 'Enregistrer' }[mode]}</button>
-        </form>
+        {mode === 'signup' && (invite
+          ? <p className="notice">{host ? <>Bienvenue dans l’espace de {host.name}. </> : 'Tu as été invité dans une salle. '}Utilise l’adresse e-mail qui a reçu l’invitation.</p>
+          : <p className="sub">Adhérent, coach ou owner : ton code ouvre ton espace tout de suite.</p>)}
+        {mode === 'forgot' ? <p>Demande un lien à ta salle ou à Drill's &amp; Skills. Tu le recevras par message, et tu choisiras un nouveau mot de passe.</p> : (
+          <form onSubmit={submit} className="stack">
+            {mode === 'signup' && <div className="twocol">
+              <label>Prénom<input value={f.first} onChange={set('first')} required maxLength={30} autoComplete="given-name" /></label>
+              <label>Nom<input value={f.last} onChange={set('last')} required maxLength={30} autoComplete="family-name" /></label>
+            </div>}
+            {mode !== 'newpass' && <label>E-mail<input type="email" value={f.email} onChange={set('email')} required autoComplete="email" /></label>}
+            <label>{mode === 'newpass' ? 'Nouveau mot de passe' : 'Mot de passe'}<input type="password" value={f.password} onChange={set('password')} required autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'login' ? undefined : 8} placeholder={mode === 'login' ? '' : '8 caractères minimum'} /></label>
+            {mode === 'signup' && !invite && <label>Code
+              <input className="codeinput" value={f.code} required minLength={4} maxLength={20} autoComplete="off" autoCapitalize="characters" placeholder="Code de ta salle, ou code coach / owner"
+                onChange={(e) => { setF({ ...f, code: cleanCode(e.target.value) }); setWhat(null) }} onBlur={() => what?.code !== f.code && check(f.code)} />
+              {what && what.code === f.code && (what.error || what.used ? <span className="warntxt" role="alert">{what.error || 'Ce code a déjà été utilisé.'}</span> : <span className="oktxt">{what.box_name} · {ROLE_LBL[what.role]}</span>)}
+            </label>}
+            {err && <p className="err" role="alert">{err}</p>}
+            <button className="btn" disabled={busy}>{busy ? 'Un instant…' : { login: 'Se connecter', signup: 'Créer mon compte', newpass: 'Enregistrer' }[mode]}</button>
+          </form>
+        )}
         {mode !== 'newpass' && (
           <div className="authlinks">
-            {mode !== 'login' && <button className="linkbtn" onClick={() => setMode('login')}>J'ai déjà un compte</button>}
-            {mode !== 'signup' && canSignup && <button className="linkbtn" onClick={() => setMode('signup')}>Créer un compte</button>}
-            {mode === 'login' && <button className="linkbtn" onClick={() => setMode('magic')}>Connexion sans mot de passe</button>}
-            {mode === 'login' && <button className="linkbtn" onClick={() => setMode('reset')}>Mot de passe oublié</button>}
+            {mode !== 'login' && <button className="linkbtn" onClick={() => go('login')}>J'ai déjà un compte</button>}
+            {mode === 'login' && <button className="linkbtn" onClick={() => go('signup')}>Créer un compte avec un code</button>}
+            {mode === 'login' && <button className="linkbtn" onClick={() => go('forgot')}>Mot de passe oublié</button>}
           </div>
         )}
       </div>
