@@ -1,6 +1,6 @@
 // La méthode Drill's & Skills : critères, modèles d'événements, étapes de suivi.
 
-// Fiche d'évaluation du Note Book Coach 2.0, à l'identique : 6 critères, 14 points à cocher, 2 niveaux.
+// Fiche d'évaluation du Note Book Coach 2.0 (6 critères, 14 points, 2 niveaux), plus le respect de la Charte de la box.
 // Enregistrée dans observations.scores : { ens1: 2, ens2: 1, … } avec 1 = À perfectionner, 2 = Efficace.
 export const FICHE = [
   { n: 'Enseignement', items: [
@@ -28,6 +28,9 @@ export const FICHE = [
     { k: 'mev1', n: 'Entraînement par palier' },
     { k: 'mev2', n: 'Adaptation appropriée' },
     { k: 'mev3', n: 'Échauffement/récupération appropriés' },
+  ] },
+  { n: 'Respect de la Charte', items: [
+    { k: 'cha1', n: 'Le cours suit le standard de la box' },
   ] },
 ]
 export const POINTS = FICHE.flatMap((c) => c.items.map((i) => ({ ...i, crit: c.n })))

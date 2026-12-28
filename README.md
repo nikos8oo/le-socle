@@ -72,7 +72,7 @@ Onglet **Planning** (owner) : déposer l'export du logiciel de réservation. Une
 
 ## Suite donnée au taux de transformation
 
-**Séances d'essai** (owner) : pour chaque coach, au choix de l'owner, « Donner une prime » (`coach_bonuses`, lisible par l'owner seul) ou « Continuer la formation » (évaluer un cours avec la fiche du Note Book Coach : 14 points, `FICHE` dans `src/lib/method.js`, ou le prévoir : rappel « Évaluer un cours de … »). Sous 5 essais terminés, le taux est affiché sans conseil.
+**Séances d'essai** (owner) : pour chaque coach, au choix de l'owner, « Donner une prime » (`coach_bonuses`, lisible par l'owner seul) ou « Continuer la formation » (évaluer un cours avec la fiche du Note Book Coach et le respect de la Charte : 15 points, `FICHE` dans `src/lib/method.js`, ou le prévoir : rappel « Évaluer un cours de … »). Sous 5 essais terminés, le taux est affiché sans conseil.
 
 ## Noms des prospects (RGPD)
 
