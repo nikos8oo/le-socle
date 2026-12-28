@@ -11,7 +11,16 @@ const ICONS = {
   book: CalendarDays, mine: Ticket, shop: ShoppingBag, admin: ShieldCheck, tasks: ListChecks,
 }
 
-export function Brand({ dark }) {
+/** Marque en haut du menu : celle de la salle (logo ou initiales), sinon Drill's & Skills */
+export function Brand({ dark, box }) {
+  if (box) {
+    return (
+      <div className={'brand' + (dark ? ' dark' : '')}>
+        {box.logo_url ? <img className="logo" src={box.logo_url} alt="" /> : <span className="logo">{(box.name || '?').replace(/^(d[ée]mo · )?(crossfit )?/i, '').slice(0, 2).toUpperCase() || 'DS'}</span>}
+        <span className="name"><b>{box.name}</b><small>avec Drill's &amp; Skills</small></span>
+      </div>
+    )
+  }
   return (
     <div className={'brand' + (dark ? ' dark' : '')}>
       <span className="logo">DS</span>
@@ -24,7 +33,7 @@ export function Brand({ dark }) {
  * Mise en page commune avec la Drill's & Skills Academy : barre latérale noire (logo, navigation, compte en bas),
  * contenu sur fond gris clair. Sur mobile, la barre passe en haut et la navigation défile horizontalement.
  */
-export default function Shell({ label, items, settings = [], current, onNav, email, name, badge, dark, onTheme, academy, support, menuItems, onSignOut, children }) {
+export default function Shell({ box, label, items, settings = [], current, onNav, email, name, badge, dark, onTheme, academy, support, menuItems, onSignOut, children }) {
   const [open, setOpen] = useState(false)
   const NavBtn = ([k, l, d]) => {
     const I = ICONS[k] || BookOpen
@@ -38,7 +47,7 @@ export default function Shell({ label, items, settings = [], current, onNav, ema
     <div className="shell">
       <aside className="side">
         <div className="side-top">
-          <Brand />
+          <Brand box={box} />
           {label && <div className="side-label">{label}</div>}
         </div>
         <nav className="side-nav" aria-label="Navigation">

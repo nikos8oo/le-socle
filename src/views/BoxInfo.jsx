@@ -1,30 +1,16 @@
 import { useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import BrandColors from '../components/BrandColors'
+import { logoColor } from '../lib/brand'
+import { logoProblem, removeLogo, uploadLogo } from '../lib/logo'
 
-const FIELDS = 'name, tagline, address, postal_code, city, phone, email, website, instagram, siret, opening_hours, welcome_message, rules_url'
-
-// Réduit l'image (512 px max) avant l'envoi : logo net, fichier léger
-function resize(file, max = 512) {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.onload = () => {
-      const k = Math.min(1, max / Math.max(img.width, img.height))
-      const c = document.createElement('canvas')
-      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k)
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
-      const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg'
-      c.toBlob((b) => (b ? resolve({ blob: b, type }) : reject(new Error('Image illisible'))), type, 0.9)
-      URL.revokeObjectURL(img.src)
-    }
-    img.onerror = () => reject(new Error('Image illisible'))
-    img.src = URL.createObjectURL(file)
-  })
-}
+const FIELDS = 'name, tagline, address, postal_code, city, phone, email, website, instagram, siret, opening_hours, welcome_message, rules_url, brand_color, brand_side'
 
 export default function BoxInfo({ box, toast, log, onBoxChange }) {
   const init = Object.fromEntries(FIELDS.split(', ').map((k) => [k, box[k] || '']))
   const [f, setF] = useState(init)
   const [logo, setLogo] = useState(box.logo_url || '')
+  const [hint, setHint] = useState(null)
   const [busy, setBusy] = useState(false)
   const [up, setUp] = useState(false)
   const input = useRef(null)
@@ -35,7 +21,7 @@ export default function BoxInfo({ box, toast, log, onBoxChange }) {
     e.preventDefault()
     if (!f.name.trim()) return toast('Le nom de la salle est obligatoire')
     setBusy(true)
-    const clean = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || null]))
+    const clean = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, (v || '').trim() || null]))
     clean.name = f.name.trim()
     if (clean.instagram) clean.instagram = clean.instagram.replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/$/, '')
     if (clean.website && !/^https?:\/\//.test(clean.website)) clean.website = 'https://' + clean.website
@@ -52,23 +38,12 @@ export default function BoxInfo({ box, toast, log, onBoxChange }) {
     const file = e.target.files && e.target.files[0]
     e.target.value = ''
     if (!file) return
-    if (!['image/png', 'image/jpeg'].includes(file.type)) return toast('Choisis une image PNG ou JPEG')
-    if (file.size > 10 * 1024 * 1024) return toast('Image trop lourde (10 Mo maximum)')
+    const bad = logoProblem(file)
+    if (bad) return toast(bad)
     setUp(true)
     try {
-      const { blob, type } = await resize(file)
-      const path = box.id + '/logo-' + Date.now() + (type === 'image/png' ? '.png' : '.jpg')
-      const { error } = await supabase.storage.from('box-logos').upload(path, blob, { contentType: type, upsert: true })
-      if (error) throw error
-      const { data } = supabase.storage.from('box-logos').getPublicUrl(path)
-      const { error: e2 } = await supabase.from('boxes').update({ logo_url: data.publicUrl }).eq('id', box.id)
-      if (e2) throw e2
-      // on supprime l'ancien logo
-      if (box.logo_url && box.logo_url.includes('/box-logos/')) {
-        const old = box.logo_url.split('/box-logos/')[1]
-        if (old && old.startsWith(box.id + '/')) await supabase.storage.from('box-logos').remove([old])
-      }
-      setLogo(data.publicUrl)
+      setLogo(await uploadLogo(box.id, file, box.logo_url))
+      setHint(await logoColor(file).catch(() => null))
       toast('Logo mis à jour')
       onBoxChange()
     } catch (err) {
@@ -76,12 +51,9 @@ export default function BoxInfo({ box, toast, log, onBoxChange }) {
     }
     setUp(false)
   }
-  async function removeLogo() {
+  async function dropLogo() {
     if (!window.confirm('Retirer le logo ?')) return
-    const { error } = await supabase.from('boxes').update({ logo_url: null }).eq('id', box.id)
-    if (error) return toast(error.message)
-    const old = (box.logo_url || '').split('/box-logos/')[1]
-    if (old && old.startsWith(box.id + '/')) await supabase.storage.from('box-logos').remove([old])
+    try { await removeLogo(box.id, box.logo_url) } catch (err) { return toast(err.message) }
     setLogo('')
     onBoxChange()
   }
@@ -102,10 +74,11 @@ export default function BoxInfo({ box, toast, log, onBoxChange }) {
             <div className="row">
               <input ref={input} type="file" accept="image/png,image/jpeg" hidden onChange={upload} />
               <button type="button" className="btn small" disabled={up} onClick={() => input.current.click()}>{up ? 'Envoi…' : logo ? 'Changer le logo' : 'Importer un logo'}</button>
-              {logo && <button type="button" className="btn small ghost" onClick={removeLogo}>Retirer</button>}
+              {logo && <button type="button" className="btn small ghost" onClick={dropLogo}>Retirer</button>}
             </div>
           </div>
         </div>
+        <div><p className="phase">Couleurs</p><BrandColors value={{ brand_color: f.brand_color || null, brand_side: f.brand_side || null }} onChange={(c) => setF({ ...f, brand_color: c.brand_color || '', brand_side: c.brand_side || '' })} name={f.name} logo={logo} suggestion={hint} /></div>
 
         <div className="form">
           <label className="full">Nom de la salle<input value={f.name} onChange={set('name')} required maxLength={60} /></label>

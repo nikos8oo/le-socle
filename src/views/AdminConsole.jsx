@@ -3,6 +3,9 @@ import { supabase } from '../lib/supabase'
 import { fmt } from '../lib/dates'
 import { money } from '../lib/plans'
 import { Empty, Modal, Pill } from '../components/ui'
+import BrandColors from '../components/BrandColors'
+import { logoColor } from '../lib/brand'
+import { logoProblem, removeLogo, uploadLogo } from '../lib/logo'
 import { stripeApi } from '../lib/stripe'
 import { useSupport, waNumber } from '../lib/support'
 
@@ -23,9 +26,10 @@ export default function AdminConsole({ toast, onOpen }) {
   const [sel, setSel] = useState(null)
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.rpc('admin_overview')
+    const [{ data, error }, { data: qual }] = await Promise.all([supabase.rpc('admin_overview'), supabase.rpc('admin_box_quality')])
     if (error) return toast(error.message)
-    setRows(data || [])
+    const by = Object.fromEntries((qual || []).map((x) => [x.box_id, x]))
+    setRows((data || []).map((r) => ({ ...r, q: by[r.id] || { signed: 0, finished: 0, eval_ok: 0, eval_total: 0 } })))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, [load])
 
@@ -64,6 +68,7 @@ export default function AdminConsole({ toast, onOpen }) {
   if (!rows) return <div className="loading">Chargement des salles…</div>
   const live = rows.filter((r) => (r.status === 'active' || r.status === 'pilote') && !r.is_demo)
   const list = rows.filter((r) => (st === 'tous' ? r.status !== 'archivee' : r.status === st)).filter((r) => !q || (r.name + ' ' + (r.city || '') + ' ' + (r.owners || '')).toLowerCase().includes(q.toLowerCase()))
+  const signed = live.reduce((a, r) => a + r.q.signed, 0), finished = live.reduce((a, r) => a + r.q.finished, 0)
   const quiet = live.filter((r) => !r.last_activity || Date.now() - new Date(r.last_activity).getTime() > 7 * 864e5)
 
   return (
@@ -74,6 +79,7 @@ export default function AdminConsole({ toast, onOpen }) {
         <div className="kpi"><span>Adhérents</span><b>{live.reduce((a, r) => a + r.adherents, 0)}</b><span>{live.reduce((a, r) => a + r.coaches, 0)} coachs</span></div>
         <div className="kpi"><span>Revenu mensuel des salles</span><b>{money(live.reduce((a, r) => a + r.mrr_cents, 0))}</b><span>abonnements actifs</span></div>
         <div className="kpi"><span>Réservations (30 j)</span><b>{live.reduce((a, r) => a + r.bookings_30, 0)}</b><span>{live.reduce((a, r) => a + r.presents_30, 0)} présences</span></div>
+        <div className="kpi"><span>Transformation (90 j)</span><b>{finished ? Math.round(signed / finished * 100) + ' %' : '—'}</b><span>{signed} inscrits sur {finished} essais terminés</span></div>
         <div className={'kpi' + (quiet.length ? ' hl' : '')}><span>À surveiller</span><b>{quiet.length}</b><span>aucune activité depuis 7 jours</span></div>
       </div>
 
@@ -88,13 +94,15 @@ export default function AdminConsole({ toast, onOpen }) {
           </div>
         </div>
         <div className="scroll"><table>
-          <thead><tr><th>Salle</th><th>Statut</th><th>Owner</th><th>Adhérents</th><th>Abonnés</th><th>Revenu / mois</th><th>Module réservations</th><th>Paiement CB</th><th>Réserv. 30 j</th><th>Activité</th><th></th></tr></thead>
+          <thead><tr><th>Salle</th><th>Statut</th><th>Owner</th><th>Transfo 90 j</th><th>Évaluation coachs</th><th>Adhérents</th><th>Abonnés</th><th>Revenu / mois</th><th>Module réservations</th><th>Paiement CB</th><th>Réserv. 30 j</th><th>Activité</th><th></th></tr></thead>
           <tbody>
             {list.map((r) => (
               <tr key={r.id}>
                 <td><b>{r.name}</b> {r.is_demo && <Pill cls="warn">Démo</Pill>}<div className="sub">{r.city ? r.city + ' · ' : ''}code {r.join_code}</div></td>
                 <td><Pill cls={STATUS[r.status][0]}>{STATUS[r.status][1]}</Pill></td>
                 <td>{r.owners ? <span className="sub">{r.owners}</span> : r.pending_invites ? <Pill cls="warn">Invitation en attente</Pill> : <Pill cls="bad">Pas d'owner</Pill>}</td>
+                <td>{r.q.finished ? <><b>{Math.round(r.q.signed / r.q.finished * 100)} %</b><div className="sub">{r.q.signed} sur {r.q.finished}</div></> : <span className="sub">—</span>}</td>
+                <td>{r.q.eval_total ? <b>{Math.round(r.q.eval_ok / r.q.eval_total * 100)} %</b> : <span className="sub">—</span>}</td>
                 <td>{r.adherents}</td>
                 <td>{r.active_subs}</td>
                 <td>{money(r.mrr_cents)}</td>
@@ -153,16 +161,51 @@ async function copy(text, toast, msg) {
   try { await navigator.clipboard.writeText(text); toast(msg) } catch { window.prompt('Copie ce lien', text) }
 }
 
+// Logo et couleurs : même bloc à la création et dans « Gérer »
+function BrandFields({ name, logo, onFile, onRemove, colors, setColors, hint, toast }) {
+  const pick = (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const bad = logoProblem(file)
+    if (bad) return toast(bad)
+    onFile(file)
+  }
+  return (
+    <div className="stack full" style={{ gridColumn: '1 / -1' }}>
+      <p className="phase" style={{ margin: 0 }}>Son espace</p>
+      <div className="row">
+        <div className="logobox" style={{ width: 64, height: 64 }}>{logo ? <img src={logo} alt="" /> : <span className="logoph" style={{ fontSize: 22 }}>{(name || '?').slice(0, 2).toUpperCase()}</span>}</div>
+        <label className="btn small ghost" style={{ display: 'inline-block' }}>{logo ? 'Changer le logo' : 'Ajouter son logo'}<input type="file" accept="image/png,image/jpeg" hidden onChange={pick} /></label>
+        {logo && <button type="button" className="btn small ghost" onClick={onRemove}>Retirer</button>}
+      </div>
+      <BrandColors value={colors} onChange={setColors} name={name} logo={logo} suggestion={hint} />
+    </div>
+  )
+}
+
 function NewBox({ toast, onClose, onDone }) {
   const [f, setF] = useState({ name: '', city: '', email: '', status: 'pilote' })
+  const [file, setFile] = useState(null)
+  const [logo, setLogo] = useState('')
+  const [hint, setHint] = useState(null)
+  const [colors, setColors] = useState({ brand_color: null, brand_side: null })
   const [link, setLink] = useState('')
   const [busy, setBusy] = useState(false)
+  async function onFile(x) {
+    setFile(x); setLogo(URL.createObjectURL(x))
+    const c = await logoColor(x).catch(() => null)
+    setHint(c)
+    if (c) setColors((v) => (v.brand_color ? v : { ...v, brand_color: c }))
+  }
   async function save(e) {
     e.preventDefault()
     setBusy(true)
     const { data: id, error } = await supabase.rpc('create_box', { box_name: f.name })
     if (error) { setBusy(false); return toast(error.message) }
-    await supabase.from('boxes').update({ city: f.city.trim() || null, status: f.status }).eq('id', id)
+    const { error: e1 } = await supabase.from('boxes').update({ city: f.city.trim() || null, status: f.status, ...colors }).eq('id', id)
+    if (e1) toast(e1.message)
+    if (file) try { await uploadLogo(id, file) } catch (err) { toast('Salle créée, mais le logo n’est pas passé : ajoute-le depuis « Gérer ». ' + (err.message || '')) }
     if (f.email.trim()) {
       const { data: inv, error: e2 } = await supabase.from('invitations').insert({ box_id: id, email: f.email.trim().toLowerCase(), role: 'owner' }).select().single()
       if (e2) toast(e2.message)
@@ -175,7 +218,7 @@ function NewBox({ toast, onClose, onDone }) {
     <Modal title="Nouvelle salle" onClose={link ? onDone : onClose}>
       {link ? (
         <div className="stack">
-          <p>La salle <b>{f.name}</b> est créée. Envoie ce lien à <b>{f.email}</b> : il crée son compte avec cette adresse et arrive directement dans sa salle en tant qu'owner.</p>
+          <p>La salle <b>{f.name}</b> est créée. Envoie ce lien à <b>{f.email}</b> : il crée son compte avec cette adresse et arrive directement dans son espace, avec son logo et ses couleurs.</p>
           <div className="linkbox"><code>{link}</code></div>
           <div className="row end"><button className="btn ghost" onClick={() => copy(link, toast, 'Lien copié')}>Copier à nouveau</button><button className="btn" onClick={onDone}>Terminé</button></div>
         </div>
@@ -185,6 +228,7 @@ function NewBox({ toast, onClose, onDone }) {
           <label>Ville<input value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} placeholder="Ex. : Perpignan" /></label>
           <label>Statut<select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="pilote">Pilote</option><option value="active">Active</option></select></label>
           <label className="full">E-mail de l'owner (invitation)<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="owner@salle.fr" /></label>
+          <BrandFields name={f.name} logo={logo} onFile={onFile} onRemove={() => { setFile(null); setLogo(''); setHint(null) }} colors={colors} setColors={setColors} hint={hint} toast={toast} />
           <div className="row full end"><button type="button" className="btn ghost" onClick={onClose}>Annuler</button><button className="btn" disabled={busy}>Créer la salle</button></div>
         </form>
       )}
@@ -198,6 +242,21 @@ function ManageBox({ box, toast, onClose, onChange, onOpen, onToggleModule }) {
   const [coaches, setCoaches] = useState([])
   const [f, setF] = useState({ status: box.status, city: box.city || '', admin_notes: box.admin_notes || '', name: box.name })
   const [inv, setInv] = useState({ email: '', role: 'owner', coach_id: '' })
+  const [logo, setLogo] = useState('')
+  const [hint, setHint] = useState(null)
+  const [colors, setColors] = useState(null)
+  useEffect(() => {
+    supabase.from('boxes').select('logo_url, brand_color, brand_side').eq('id', box.id).single().then(({ data }) => {
+      setLogo(data?.logo_url || ''); if (data) setColors({ brand_color: data.brand_color, brand_side: data.brand_side })
+    })
+  }, [box.id])
+  async function onFile(x) {
+    try { setLogo(await uploadLogo(box.id, x, logo)); setHint(await logoColor(x).catch(() => null)); toast('Logo mis à jour') } catch (err) { toast(err.message || String(err)) }
+  }
+  async function onRemove() {
+    if (!window.confirm('Retirer le logo ?')) return
+    try { await removeLogo(box.id, logo); setLogo('') } catch (err) { toast(err.message || String(err)) }
+  }
 
   const load = useCallback(async () => {
     const [{ data: p }, { data: i }, { data: c }] = await Promise.all([
@@ -211,7 +270,7 @@ function ManageBox({ box, toast, onClose, onChange, onOpen, onToggleModule }) {
 
   async function saveInfo(e) {
     e.preventDefault()
-    const { error } = await supabase.from('boxes').update({ name: f.name.trim(), status: f.status, city: f.city.trim() || null, admin_notes: f.admin_notes.trim() || null }).eq('id', box.id)
+    const { error } = await supabase.from('boxes').update({ name: f.name.trim(), status: f.status, city: f.city.trim() || null, admin_notes: f.admin_notes.trim() || null, ...(colors || {}) }).eq('id', box.id)
     if (error) return toast(error.message)
     toast('Salle mise à jour')
     onChange()
@@ -251,6 +310,7 @@ function ManageBox({ box, toast, onClose, onChange, onOpen, onToggleModule }) {
           <label>Nom<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></label>
           <label>Ville<input value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></label>
           <label>Statut<select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v[1]}</option>)}</select></label>
+          {colors && <BrandFields name={f.name} logo={logo} onFile={onFile} onRemove={onRemove} colors={colors} setColors={setColors} hint={hint} toast={toast} />}
           <label className="full">Notes privées (visibles par toi seul)<textarea value={f.admin_notes} onChange={(e) => setF({ ...f, admin_notes: e.target.value })} placeholder="Ex. : contrat signé le…, prochaine visio le…, point d'attention…" /></label>
           <div className="row full end"><button className="btn ghost" type="button" onClick={() => onOpen(box.id)}>Ouvrir la salle</button><button className="btn">Enregistrer</button></div>
         </form>

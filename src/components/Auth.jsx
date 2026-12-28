@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { applyBrand } from '../lib/brand'
+import { Brand } from './Shell'
 import { supabase } from '../lib/supabase'
 
 const MSG = {
@@ -9,7 +11,7 @@ const MSG = {
 const tr = (m) => MSG[m] || m
 
 export default function Auth({ recovery, onRecovered, space, setSpace }) {
-  const [mode, setMode] = useState(recovery ? 'newpass' : localStorage.getItem('socle-join') ? 'signup' : 'login')
+  const [mode, setMode] = useState(recovery ? 'newpass' : localStorage.getItem('socle-join') || localStorage.getItem('socle-invite') ? 'signup' : 'login')
   const [email, setEmail] = useState('')
   const [pass, setPass] = useState('')
   const [name, setName] = useState('')
@@ -18,6 +20,16 @@ export default function Auth({ recovery, onRecovered, space, setSpace }) {
   const [info, setInfo] = useState('')
   const invited = !!localStorage.getItem('socle-invite')
   const joining = !!localStorage.getItem('socle-join')
+  // lien d'invitation : accueil au nom, au logo et aux couleurs de la salle
+  const [host, setHost] = useState(null)
+  useEffect(() => {
+    const token = localStorage.getItem('socle-invite')
+    if (token) supabase.rpc('invitation_brand', { invite_token: token }).then(({ data }) => setHost(data?.[0] || null))
+  }, [])
+  useEffect(() => {
+    const t = document.documentElement.getAttribute('data-theme')
+    applyBrand(space === 'salle' ? host : null, t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches)
+  }, [host, space])
 
   async function submit(e) {
     e.preventDefault()
@@ -76,7 +88,7 @@ export default function Auth({ recovery, onRecovered, space, setSpace }) {
   return (
     <div className="authwrap">
       <div className="authcard">
-        <div className="brand dark"><span className="logo">DS</span><span className="name"><b>Drill's &amp; Skills</b><small>Box</small></span></div>
+        <Brand dark box={pro ? host : null} />
         {!recovery && <div className="seg spaceseg">
           <button className="rper" aria-pressed={!pro} onClick={() => { setSpace('athlete'); setErr(''); setInfo('') }}>Athlète</button>
           <button className="rper" aria-pressed={pro} onClick={() => { setSpace('salle'); setErr(''); setInfo(''); if (mode === 'signup' && !invited) setMode('login') }}>Espace salle</button>
@@ -85,7 +97,7 @@ export default function Auth({ recovery, onRecovered, space, setSpace }) {
         {!pro && !joining && mode === 'signup' && <p className="sub">Crée ton compte, puis entre le code de ta salle.</p>}
         {pro && !invited && mode !== 'newpass' && <p className="sub">Accès réservé aux salles accompagnées par Drill's &amp; Skills. Tu as reçu une invitation ? Ouvre le lien reçu par e-mail.</p>}
         {joining && mode !== 'newpass' && <p className="notice">Bienvenue ! Crée ton compte pour réserver tes cours, ou connecte-toi si tu en as déjà un.</p>}
-        {invited && mode !== 'newpass' && <p className="notice">Tu as été invité dans une salle. Crée ton compte avec l'adresse e-mail qui a reçu l'invitation, ou connecte-toi.</p>}
+        {invited && mode !== 'newpass' && <p className="notice">{host ? <>Bienvenue dans l’espace de {host.name}. </> : 'Tu as été invité dans une salle. '}Crée ton compte avec l'adresse e-mail qui a reçu l'invitation, ou connecte-toi.</p>}
         <form onSubmit={submit} className="stack">
           {mode === 'signup' && <label>Prénom et nom<input value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" /></label>}
           {mode !== 'newpass' && <label>E-mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>}

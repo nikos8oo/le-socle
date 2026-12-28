@@ -74,6 +74,14 @@ Onglet **Planning** (owner) : déposer l'export du logiciel de réservation. Une
 
 **Séances d'essai** (owner) : pour chaque coach, au choix de l'owner, « Donner une prime » (`coach_bonuses`, lisible par l'owner seul) ou « Continuer la formation » (évaluer un cours avec la fiche du Note Book Coach et le respect de la Charte : 15 points, `FICHE` dans `src/lib/method.js`, ou le prévoir : rappel « Évaluer un cours de … »). Sous 5 essais terminés, le taux est affiché sans conseil.
 
+## Espace personnalisé
+
+Logo (`logo_url`) et deux couleurs par salle (`boxes.brand_color`, `brand_side`), réglables par l'admin (« Nouvelle salle », « Gérer ») et par l'owner (Infos de la salle). `src/lib/brand.js` en déduit des teintes lisibles, en clair comme en sombre ; vide = couleurs Drill's & Skills. La page ouverte par le lien d'invitation prend aussi l'identité de la salle (`invitation_brand`, avec le jeton du lien). La console et les écrans communs gardent la charte.
+
+## Console : transformation et évaluation
+
+`admin_box_quality` : par salle, taux de transformation sur 90 jours et part de points efficaces dans la dernière évaluation de chaque coach.
+
 ## Lien avec l'Academy
 
 `academy_coaches` et `academy_coach_stats` (migration `lien_academy`) donnent à l'Academy le taux de transformation (90 jours) et la dernière évaluation d'un coach, affichés sur son accueil de formation. Protégées par une clé : seule son empreinte est en base (`private.academy_link`). Le coach est relié à sa fiche par l'admin, dans l'Academy.

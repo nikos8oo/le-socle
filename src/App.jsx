@@ -18,6 +18,7 @@ import AdminConsole from './views/AdminConsole'
 import Payments from './views/Payments'
 import BoxInfo from './views/BoxInfo'
 import Finance from './views/Finance'
+import { applyBrand } from './lib/brand'
 import Shell, { Brand } from './components/Shell'
 
 // Onglets du quotidien dans la barre ; la gestion de la salle dans la roue des réglages
@@ -95,7 +96,7 @@ export default function App() {
       if (session.user.user_metadata?.join_code) supabase.auth.updateUser({ data: { join_code: null } })
     }
     const [{ data: bx }, { data: mem }, { data: adm }] = await Promise.all([
-      supabase.from('boxes').select('id, name, settings, join_code, stripe_account_id, stripe_charges_enabled, logo_url, tagline, address, postal_code, city, phone, email, website, instagram, siret, opening_hours, welcome_message, rules_url, is_demo, booking_module').order('created_at'),
+      supabase.from('boxes').select('id, name, settings, join_code, stripe_account_id, stripe_charges_enabled, logo_url, tagline, address, postal_code, city, phone, email, website, instagram, siret, opening_hours, welcome_message, rules_url, is_demo, booking_module, brand_color, brand_side').order('created_at'),
       supabase.from('box_members').select('box_id, role, coach_id').eq('user_id', uid),
       supabase.from('platform_admins').select('user_id').eq('user_id', uid),
     ])
@@ -125,6 +126,13 @@ export default function App() {
   function switchSpace() { setSpace(otherSpace); setBoxId(null); localStorage.removeItem('socle-box'); setMenu(false); setTab('') }
   const role = box ? (box.myRole === 'coach' ? 'coach' : box.myRole === 'adherent' ? 'adherent' : 'owner') : null
   const { data, error, reload, log } = useBox(box && role !== 'adherent' ? box.id : null)
+
+  // espace aux couleurs de la salle ouverte ; console et écrans communs aux couleurs Drill's & Skills
+  const isDark = theme ? theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
+  useEffect(() => {
+    if (!session) return // l'écran d'invitation pose lui-même les couleurs de la salle
+    applyBrand(box, isDark)
+  }, [session, box, isDark])
 
   const [supportNumber] = useSupport(!!box && role !== 'adherent')
 
@@ -178,7 +186,7 @@ export default function App() {
 
   return (
     <>
-      <Shell label={(role === 'owner' ? 'Espace owner' : role === 'adherent' ? 'Espace athlète' : 'Espace coach')} items={tabs} settings={settingsTabs} current={current} onNav={setTab}
+      <Shell box={box} label={(role === 'owner' ? 'Espace owner' : role === 'adherent' ? 'Espace athlète' : 'Espace coach')} items={tabs} settings={settingsTabs} current={current} onNav={setTab}
         email={session.user.email} name={userName} badge={(role === 'owner' ? 'Owner' : role === 'adherent' ? 'Adhérent' : 'Coach') + ' · ' + box.name}
         dark={effDark} onTheme={() => { const t = effDark ? 'light' : 'dark'; setTheme(t); localStorage.setItem('socle-theme', t) }} academy={role !== 'adherent'}
         support={role !== 'adherent' ? supportLink(supportNumber, { name: userName, box: box.name }) : null}
