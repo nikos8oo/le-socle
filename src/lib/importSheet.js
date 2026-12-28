@@ -285,3 +285,21 @@ export function findVisits(people, members) {
     .filter((m) => m.k && count[m.k] === 1 && last.has(m.k) && (!m.was || m.was < last.get(m.k)))
     .map((m) => ({ id: m.id, day: last.get(m.k) }))
 }
+
+/**
+ * Rétention mois par mois : sur les personnes venues un mois (essais à part), combien sont revenues le mois suivant.
+ * Seuls les mois couverts en entier par le fichier comptent (4 jours de tolérance : week-end, fermeture).
+ */
+export function retention(people, first, last) {
+  if (!first || !last) return []
+  const months = new Map()
+  people.filter((p) => !p.trial).forEach((p) => { const m = p.day.slice(0, 7); if (!months.has(m)) months.set(m, new Set()); months.get(m).add(words(p.who).join(' ')) })
+  const out = []
+  for (const [m, a] of [...months].sort((x, y) => x[0].localeCompare(y[0]))) {
+    const [y, k] = m.split('-').map(Number)
+    const next = months.get(iso(new Date(y, k, 1)).slice(0, 7))
+    if (!next || first > iso(new Date(y, k - 1, 5)) || last < iso(new Date(y, k + 1, -4))) continue
+    out.push({ month: m + '-01', active: a.size, kept: [...a].filter((w) => next.has(w)).length })
+  }
+  return out
+}

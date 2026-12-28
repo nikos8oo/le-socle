@@ -1,14 +1,12 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { addDays, fmt, num, today } from '../lib/dates'
-import { POINTS, ficheScore } from '../lib/method'
+import { POINTS, SOLID, ficheScore } from '../lib/method'
 import { Modal, Pill } from './ui'
 import { ObsModal } from '../views/Team'
 
 const euros = (c) => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }) + ' €'
 export const evalTitle = (c) => 'Évaluer un cours de ' + c.name
-// en dessous, un taux ne veut pas dire grand-chose : 1 essai sur 1 fait 100 %
-const ENOUGH = 5
 
 /** Selon le taux de transformation, l'owner choisit : une prime, ou la suite de la formation. Le conseil n'impose rien. */
 export default function CoachDecision({ coach: c, stats, value, tone, box, data, reload, toast, log }) {
@@ -20,7 +18,7 @@ export default function CoachDecision({ coach: c, stats, value, tone, box, data,
   const planned = data.reminders.find((r) => !r.done && r.title === evalTitle(c))
   const last = ficheScore(obs[0]), before = ficheScore(obs[1])
   const hint = value == null ? 'Aucun essai terminé sur la période.'
-    : judged < ENOUGH ? 'Seulement ' + judged + ' essai' + (judged > 1 ? 's' : '') + ' : attends un peu avant de juger.'
+    : judged < SOLID ? judged + ' essai' + (judged > 1 ? 's' : '') + ' terminé' + (judged > 1 ? 's' : '') + ' : c’est une tendance, pas encore un verdict.'
       : value >= 0.75 ? 'Transforme bien : une prime peut le reconnaître.' : 'Sous la cible : évalue un cours pour voir quoi travailler.'
 
   async function done(error, msg, text) {
@@ -37,7 +35,7 @@ export default function CoachDecision({ coach: c, stats, value, tone, box, data,
 
   return (
     <div className="kpi">
-      <div className="spread"><b className="big">{c.name}</b>{value != null && <Pill cls={judged < ENOUGH ? 'neutral' : tone}>{num(value * 100)} %</Pill>}</div>
+      <div className="spread"><b className="big">{c.name}</b>{value != null && <Pill cls={judged < SOLID ? 'weak' : tone}>{num(value * 100)} %</Pill>}</div>
       <span>{hint}</span>
       {due.map((b) => (
         <div className="spread" key={b.id}><span>Prime de {euros(b.amount_cents)} à verser</span>

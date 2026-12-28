@@ -43,6 +43,11 @@ export function ficheScore(o) {
   return { ok, n: v.length, txt: ok + ' / ' + v.length, cls: r >= 0.8 ? 'good' : r >= 0.5 ? 'warn' : 'bad' }
 }
 
+// « Comment tu nous as connus ? »
+export const SOURCES = { bouche: 'Bouche-à-oreille', google: 'Google', instagram: 'Instagram', passage: 'Passé devant', evenement: 'Événement', coach: 'Invité par un coach', autre: 'Autre' }
+/** Essais terminés à partir desquels un taux par coach est solide. En dessous, c'est une tendance, pas un verdict. */
+export const SOLID = 10
+
 export const PALETTE = [
   ['#3F5A3A', '#FFFFFF'], ['#F2E64A', '#2B2A10'], ['#5B4C45', '#FFFFFF'], ['#7A3B22', '#FFFFFF'],
   ['#7A1F1C', '#FFFFFF'], ['#C9612E', '#FFFFFF'], ['#2F5E6B', '#FFFFFF'], ['#BDB8B0', '#2B2B2B'],

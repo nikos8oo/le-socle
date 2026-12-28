@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { JOURS, addDays, fmt, today } from '../lib/dates'
+import { JOURS, addDays, fmt, parse, today } from '../lib/dates'
 import { PALETTE } from '../lib/method'
-import { IGNORE, ROLES, detect, findCoach, findTrials, findVisits, guessType, isTrial, norm, plan, readFile, sessions, topCoach } from '../lib/importSheet'
+import { IGNORE, ROLES, detect, findCoach, findTrials, findVisits, guessType, isTrial, norm, plan, readFile, retention, sessions, topCoach } from '../lib/importSheet'
 import { Modal } from './ui'
 
 const NEW = '__new'
@@ -93,6 +93,7 @@ function Review({ sheet, onClose, box, data, types, reload, onBoxChange, toast, 
   })
   const adding = fresh.filter((x) => x.on)
   const total = [...p.known, ...adding].reduce((a, x) => a + nbDays(x), 0)
+  const kept = useMemo(() => { const d = read.list.map((s) => s.day).sort(); return retention(read.people, d[0], d[d.length - 1]) }, [read])
   const old = Object.fromEntries(data.attendance.map((a) => [a.course_id + '|' + a.day, a.present]))
   const replaced = p.known.reduce((a, x) => a + Object.entries(x.days).filter(([d, n]) => { const o = old[x.course.id + '|' + d]; return o !== undefined && o !== n }).length, 0)
   const start = (box.settings || {}).suivi_debut
@@ -120,6 +121,7 @@ function Review({ sheet, onClose, box, data, types, reload, onBoxChange, toast, 
       const byDay = {}
       visits.forEach((v) => (byDay[v.day] = byDay[v.day] || []).push(v.id))
       for (const [day, ids] of Object.entries(byDay)) for (let i = 0; i < ids.length; i += 100) must(await supabase.from('members').update({ last_visit: day }).in('id', ids.slice(i, i + 100)))
+      if (kept.length) must(await supabase.from('box_retention').upsert(kept.map((x) => ({ box_id: box.id, ...x }))))
       const settings = { ...(box.settings || {}), import_noms: { ...saved, ...map } }
       if (canMove && moveStart) settings.suivi_debut = allDays[0]
       must(await supabase.from('boxes').update({ settings }).eq('id', box.id))
@@ -200,6 +202,8 @@ function Review({ sheet, onClose, box, data, types, reload, onBoxChange, toast, 
               </div>
             ))}
           </div>}
+          {kept.length > 0 ? <p className="sub">Rétention calculée : {kept.map((x) => Math.round(x.kept / x.active * 100) + ' % des personnes venues en ' + parse(x.month).toLocaleDateString('fr-FR', { month: 'long' }) + ' sont revenues le mois suivant').join(', ')}. Seuls les totaux sont enregistrés.</p>
+            : read.people.length > 0 && <p className="sub">Pas de rétention avec ce fichier : il faut au moins deux mois complets, avec le nom des personnes.</p>}
           {visits.length > 0 && <p className="sub">Dernière venue mise à jour pour {visits.length} adhérent{visits.length > 1 ? 's' : ''}.</p>}
 
           {p.unclear.length > 0 && <p className="notice">Non importé, car deux cours du même type ont lieu en même temps dans ton planning : {p.unclear.map(slot).join(', ')}.</p>}

@@ -470,3 +470,11 @@ input[type=tel],input[type=url],input[type=search]{background:var(--bg);border:1
 .bp-main b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bp-pill{font-size:12px;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}
 .bp-btn{font-size:13px;font-weight:600;padding:6px 14px;border-radius:99px;background:var(--btn);color:var(--btn-ink);margin-top:auto}
+
+.pill.weak{background:var(--line);color:var(--muted)}
+.impact{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.impact .kpi b{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.impact .kpi b .was{font-size:17px;color:var(--muted);font-weight:600}
+.impact .kpi b .now{font-size:28px;color:var(--ink)}
+.kpi b .delta{font-family:var(--body);font-size:13px;font-weight:700}
+.kpi b .delta.up{color:var(--good)}.kpi b .delta.down{color:var(--bad)}.kpi b .delta.flat{color:var(--muted)}

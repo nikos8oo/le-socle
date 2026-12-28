@@ -29,7 +29,7 @@ export default function AdminConsole({ toast, onOpen }) {
     const [{ data, error }, { data: qual }] = await Promise.all([supabase.rpc('admin_overview'), supabase.rpc('admin_box_quality')])
     if (error) return toast(error.message)
     const by = Object.fromEntries((qual || []).map((x) => [x.box_id, x]))
-    setRows((data || []).map((r) => ({ ...r, q: by[r.id] || { signed: 0, finished: 0, eval_ok: 0, eval_total: 0 } })))
+    setRows((data || []).map((r) => ({ ...r, q: by[r.id] || { signed: 0, finished: 0, eval_ok: 0, eval_total: 0, ret_active: 0, ret_kept: 0 } })))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, [load])
 
@@ -94,13 +94,14 @@ export default function AdminConsole({ toast, onOpen }) {
           </div>
         </div>
         <div className="scroll"><table>
-          <thead><tr><th>Salle</th><th>Statut</th><th>Owner</th><th>Transfo 90 j</th><th>Évaluation coachs</th><th>Adhérents</th><th>Abonnés</th><th>Revenu / mois</th><th>Module réservations</th><th>Paiement CB</th><th>Réserv. 30 j</th><th>Activité</th><th></th></tr></thead>
+          <thead><tr><th>Salle</th><th>Statut</th><th>Owner</th><th>Rétention</th><th>Transfo 90 j</th><th>Évaluation coachs</th><th>Adhérents</th><th>Abonnés</th><th>Revenu / mois</th><th>Module réservations</th><th>Paiement CB</th><th>Réserv. 30 j</th><th>Activité</th><th></th></tr></thead>
           <tbody>
             {list.map((r) => (
               <tr key={r.id}>
                 <td><b>{r.name}</b> {r.is_demo && <Pill cls="warn">Démo</Pill>}<div className="sub">{r.city ? r.city + ' · ' : ''}code {r.join_code}</div></td>
                 <td><Pill cls={STATUS[r.status][0]}>{STATUS[r.status][1]}</Pill></td>
                 <td>{r.owners ? <span className="sub">{r.owners}</span> : r.pending_invites ? <Pill cls="warn">Invitation en attente</Pill> : <Pill cls="bad">Pas d'owner</Pill>}</td>
+                <td>{r.q.ret_active ? <b>{Math.round(r.q.ret_kept / r.q.ret_active * 100)} %</b> : <span className="sub">—</span>}</td>
                 <td>{r.q.finished ? <><b>{Math.round(r.q.signed / r.q.finished * 100)} %</b><div className="sub">{r.q.signed} sur {r.q.finished}</div></> : <span className="sub">—</span>}</td>
                 <td>{r.q.eval_total ? <b>{Math.round(r.q.eval_ok / r.q.eval_total * 100)} %</b> : <span className="sub">—</span>}</td>
                 <td>{r.adherents}</td>
@@ -245,9 +246,10 @@ function ManageBox({ box, toast, onClose, onChange, onOpen, onToggleModule }) {
   const [logo, setLogo] = useState('')
   const [hint, setHint] = useState(null)
   const [colors, setColors] = useState(null)
+  const [start, setStart] = useState('')
   useEffect(() => {
-    supabase.from('boxes').select('logo_url, brand_color, brand_side').eq('id', box.id).single().then(({ data }) => {
-      setLogo(data?.logo_url || ''); if (data) setColors({ brand_color: data.brand_color, brand_side: data.brand_side })
+    supabase.from('boxes').select('logo_url, brand_color, brand_side, support_start').eq('id', box.id).single().then(({ data }) => {
+      setLogo(data?.logo_url || ''); if (data) setColors({ brand_color: data.brand_color, brand_side: data.brand_side }); setStart(data?.support_start || '')
     })
   }, [box.id])
   async function onFile(x) {
@@ -270,7 +272,7 @@ function ManageBox({ box, toast, onClose, onChange, onOpen, onToggleModule }) {
 
   async function saveInfo(e) {
     e.preventDefault()
-    const { error } = await supabase.from('boxes').update({ name: f.name.trim(), status: f.status, city: f.city.trim() || null, admin_notes: f.admin_notes.trim() || null, ...(colors || {}) }).eq('id', box.id)
+    const { error } = await supabase.from('boxes').update({ name: f.name.trim(), status: f.status, city: f.city.trim() || null, admin_notes: f.admin_notes.trim() || null, ...(colors ? { ...colors, support_start: start || null } : {}) }).eq('id', box.id)
     if (error) return toast(error.message)
     toast('Salle mise à jour')
     onChange()
@@ -310,6 +312,7 @@ function ManageBox({ box, toast, onClose, onChange, onOpen, onToggleModule }) {
           <label>Nom<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></label>
           <label>Ville<input value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></label>
           <label>Statut<select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v[1]}</option>)}</select></label>
+          {colors && <label>Début de l'accompagnement<input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></label>}
           {colors && <BrandFields name={f.name} logo={logo} onFile={onFile} onRemove={onRemove} colors={colors} setColors={setColors} hint={hint} toast={toast} />}
           <label className="full">Notes privées (visibles par toi seul)<textarea value={f.admin_notes} onChange={(e) => setF({ ...f, admin_notes: e.target.value })} placeholder="Ex. : contrat signé le…, prochaine visio le…, point d'attention…" /></label>
           <div className="row full end"><button className="btn ghost" type="button" onClick={() => onOpen(box.id)}>Ouvrir la salle</button><button className="btn">Enregistrer</button></div>

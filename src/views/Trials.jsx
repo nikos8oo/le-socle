@@ -3,13 +3,13 @@ import CoachDecision from '../components/CoachDecision'
 import LearnLink from '../components/LearnLink'
 import { supabase } from '../lib/supabase'
 import { addDays, fmt, num, today } from '../lib/dates'
-import { whoName } from '../lib/method'
-import { Empty, Pill } from '../components/ui'
+import { SOURCES, whoName } from '../lib/method'
+import { Empty, Pill, Rate, SourceSelect } from '../components/ui'
 
 export default function Trials({ box, role, data, reload, toast, log, myCoach }) {
   const t = today()
   const [periode, setPeriode] = useState(90)
-  const [f, setF] = useState({ day: t, prospect: '', coach_id: '', result: 'att' })
+  const [f, setF] = useState({ day: t, prospect: '', coach_id: '', result: 'att', source: null, brought_by: null })
   const from = periode ? addDays(t, -periode) : '0000'
   const list = data.trials.filter((e) => e.day >= from)
   const coaches = role === 'owner' ? data.coaches : data.coaches.filter((c) => c.id === myCoach)
@@ -25,10 +25,10 @@ export default function Trials({ box, role, data, reload, toast, log, myCoach })
     e.preventDefault()
     const coach_id = role === 'owner' ? f.coach_id || (data.coaches[0] && data.coaches[0].id) : myCoach
     if (!coach_id) return toast(role === 'owner' ? 'Ajoute d\'abord un coach dans Équipe' : 'Ton compte n\'est pas relié à une fiche coach')
-    const { error } = await supabase.from('trials').insert({ box_id: box.id, day: f.day, prospect: f.prospect.trim(), coach_id, result: f.result })
+    const { error } = await supabase.from('trials').insert({ box_id: box.id, day: f.day, prospect: f.prospect.trim(), coach_id, result: f.result, source: f.source, brought_by: f.brought_by })
     if (error) return toast(error.message)
     await log('Essai ajouté : ' + (f.prospect.trim() || 'prospect') + ' avec ' + whoName(coach_id, data.coaches))
-    setF({ ...f, prospect: '' })
+    setF({ ...f, prospect: '', source: null, brought_by: null })
     toast('Essai ajouté')
     reload()
   }
@@ -43,6 +43,14 @@ export default function Trials({ box, role, data, reload, toast, log, myCoach })
     if (error) return toast(error.message)
     reload()
   }
+  async function setSource(id, v) {
+    const { error } = await supabase.from('trials').update(v).eq('id', id)
+    if (error) return toast(error.message)
+    reload()
+  }
+  const brought = (id) => list.filter((e) => e.brought_by === id).length
+  const sources = Object.keys(SOURCES).map((k) => { const x = list.filter((e) => e.source === k); return { k, n: x.length, ok: x.filter((e) => e.result === 'oui').length, done: x.filter((e) => e.result !== 'att').length } }).filter((x) => x.n).sort((a, b) => b.n - a.n)
+  const asked = sources.reduce((a, x) => a + x.n, 0)
   async function del(id) {
     const { error } = await supabase.from('trials').delete().eq('id', id)
     if (error) return toast(error.message)
@@ -57,6 +65,7 @@ export default function Trials({ box, role, data, reload, toast, log, myCoach })
           <label>Prénom du prospect<input value={f.prospect} onChange={(e) => setF({ ...f, prospect: e.target.value })} placeholder="Ex. : Julien M." /></label>
           {role === 'owner' && <label>Coach du cours<select value={f.coach_id} onChange={(e) => setF({ ...f, coach_id: e.target.value })}>{data.coaches.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
           <label>Résultat<select value={f.result} onChange={(e) => setF({ ...f, result: e.target.value })}><option value="att">En attente</option><option value="oui">Inscrit</option><option value="non">Pas inscrit</option></select></label>
+          <label>Comment tu nous as connus ?<SourceSelect value={f} onChange={(v) => setF({ ...f, ...v })} coaches={data.coaches} /></label>
           <div className="row end"><button className="btn">Ajouter l'essai</button></div>
         </form>
       </div>
@@ -64,14 +73,22 @@ export default function Trials({ box, role, data, reload, toast, log, myCoach })
       <div className="grid g2 top">
         <div className="card">
           <div className="spread"><h3>Transformation{role === 'owner' ? ' par coach' : ''}</h3>
-            <div className="seg">{[[30, '30 j'], [90, '90 j'], [0, 'Tout']].map(([v, l]) => <button key={v} className="rper" aria-pressed={periode === v} onClick={() => setPeriode(v)}>{l}</button>)}</div></div>
+            <div className="seg">{[[90, '3 mois'], [180, '6 mois'], [0, 'Tout']].map(([v, l]) => <button key={v} className="rper" aria-pressed={periode === v} onClick={() => setPeriode(v)}>{l}</button>)}</div></div>
           <div className="scroll"><table>
-            <thead><tr><th>Coach</th><th>Essais</th><th>Inscrits</th><th>Taux</th></tr></thead>
+            <thead><tr><th>Coach</th>{role === 'owner' && <th>Amenés</th>}<th>Essais</th><th>Inscrits</th><th>Taux</th></tr></thead>
             <tbody>
-              {coaches.map((c) => { const r = per[c.id], v = rate(r); return <tr key={c.id}><td><b>{c.name}</b></td><td>{r.n}{r.att ? <span className="sub"> ({r.att} en attente)</span> : null}</td><td>{r.oui}</td><td>{v == null ? '—' : <Pill cls={cls(v)}>{num(v * 100)} %</Pill>}</td></tr> })}
-              {role === 'owner' && <tr><td><b>Équipe</b></td><td>{tot.n}</td><td>{tot.oui}</td><td>{rate(tot) == null ? '—' : <b>{num(rate(tot) * 100)} %</b>}</td></tr>}
+              {coaches.map((c) => { const r = per[c.id]; return <tr key={c.id}><td><b>{c.name}</b></td>{role === 'owner' && <td>{brought(c.id)}</td>}<td>{r.n}{r.att ? <span className="sub"> ({r.att} en attente)</span> : null}</td><td>{r.oui}</td><td><Rate ok={r.oui} n={r.oui + r.non} /></td></tr> })}
+              {role === 'owner' && <tr><td><b>Équipe</b></td><td>{list.filter((e) => e.brought_by).length}</td><td>{tot.n}</td><td>{tot.oui}</td><td>{rate(tot) == null ? '—' : <b>{num(rate(tot) * 100)} %</b>}</td></tr>}
             </tbody>
           </table></div>
+          <p className="sub">{role === 'owner' ? '« Amenés » : les essais venus grâce au coach, même encadrés par un autre. ' : ''}Sous 10 essais terminés, le taux est une tendance : choisis 6 mois pour un chiffre plus solide.</p>
+          {role === 'owner' && <div>
+            <p className="phase">Comment ils t’ont connu</p>
+            {sources.length ? <div className="scroll"><table><thead><tr><th>Source</th><th>Essais</th><th>Taux</th></tr></thead><tbody>
+              {sources.map((x) => <tr key={x.k}><td><b>{SOURCES[x.k]}</b></td><td>{x.n} <span className="sub">({Math.round(x.n / asked * 100)} %)</span></td><td><Rate ok={x.ok} n={x.done} /></td></tr>)}
+            </tbody></table></div> : <Empty>Pose la question à chaque essai : la réponse s’affichera ici.</Empty>}
+            {sources.length > 0 && asked < list.length && <p className="sub">{list.length - asked} essai{list.length - asked > 1 ? 's' : ''} sans réponse.</p>}
+          </div>}
         </div>
         <div className="card">
           <h3>Derniers essais</h3>
@@ -80,6 +97,7 @@ export default function Trials({ box, role, data, reload, toast, log, myCoach })
               <div className="prow" key={e.id}>
                 <div style={{ minWidth: 120 }}><b>{e.prospect || 'Prospect'}</b> {e.booking_id && <Pill cls="neutral">Réservé dans l'app</Pill>}
                   <div className="sub">{fmt(e.day)} · {role === 'owner' && !e.coach_id ? <select value="" onChange={(ev) => setCoach(e.id, ev.target.value)} aria-label="Coach du cours"><option value="">Quel coach ?</option>{data.coaches.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select> : whoName(e.coach_id, data.coaches)}</div></div>
+                <SourceSelect value={e} onChange={(v) => setSource(e.id, v)} coaches={data.coaches} style={{ maxWidth: 170 }} />
                 <div className="seg right">{[['att', 'En attente'], ['oui', 'Inscrit'], ['non', 'Pas inscrit']].map(([k, l]) => <button key={k} className={'r' + k} aria-pressed={e.result === k} onClick={() => setResult(e.id, k)}>{l}</button>)}</div>
                 {role === 'owner' && <button className="btn small ghost" onClick={() => del(e.id)} aria-label="Supprimer">×</button>}
               </div>

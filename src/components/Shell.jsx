@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import {
   CalendarDays, Sun, CalendarRange, Users, UserPlus, PartyPopper, BookOpen, Store, CreditCard, Building2, PiggyBank,
-  UsersRound, Ticket, ListChecks, ShoppingBag, ShieldCheck, GraduationCap, Moon, LogOut, ChevronUp, ArrowUpRight, LifeBuoy,
+  UsersRound, Ticket, ListChecks, ShoppingBag, ShieldCheck, TrendingUp, GraduationCap, Moon, LogOut, ChevronUp, ArrowUpRight, LifeBuoy,
 } from 'lucide-react'
 import { ACADEMY_URL } from '../lib/academy'
 
 const ICONS = {
-  today: Sun, planning: CalendarRange, members: Users, trials: UserPlus, events: PartyPopper, resources: BookOpen,
+  today: Sun, planning: CalendarRange, members: Users, trials: UserPlus, impact: TrendingUp, events: PartyPopper, resources: BookOpen,
   infos: Building2, finance: PiggyBank, plans: Store, payments: CreditCard, team: UsersRound,
   book: CalendarDays, mine: Ticket, shop: ShoppingBag, admin: ShieldCheck, tasks: ListChecks,
 }

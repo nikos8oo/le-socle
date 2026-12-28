@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { JOURS, MOIS, addDays, diffDays, fmt, hhmm, parse, today, wdOf } from '../lib/dates'
 import { ONB_STEPS, whoName } from '../lib/method'
-import { Empty, Pill, TypeTag, statusOf } from '../components/ui'
+import { Empty, Pill, TypeTag, statusOf, SourceSelect } from '../components/ui'
 import Roll, { useDayBookings, useWeekSchedule } from '../components/Roll'
 import { useUsage } from './Plans'
 
@@ -75,14 +75,16 @@ export default function Today({ box, role, data, reload, log, toast, myCoach, me
 
   const [prospect, setProspect] = useState('')
   const [tCoach, setTCoach] = useState('')
+  const [src, setSrc] = useState({ source: null, brought_by: null })
   async function addTrial(e) {
     e.preventDefault()
     const coach_id = role === 'owner' ? (tCoach || (data.coaches[0] && data.coaches[0].id)) : myCoach
     if (!coach_id) return toast('Ajoute d\'abord un coach dans Équipe')
-    const { error } = await supabase.from('trials').insert({ box_id: box.id, day: D, prospect: prospect.trim(), coach_id, result: 'att' })
+    const { error } = await supabase.from('trials').insert({ box_id: box.id, day: D, prospect: prospect.trim(), coach_id, result: 'att', ...src })
     if (error) return toast(error.message)
     await log('Essai ajouté : ' + (prospect.trim() || 'prospect') + ' avec ' + whoName(coach_id, data.coaches))
     setProspect('')
+    setSrc({ source: null, brought_by: null })
     reload()
   }
   async function setResult(id, result) {
@@ -217,6 +219,7 @@ export default function Today({ box, role, data, reload, log, toast, myCoach, me
               <form className="row" onSubmit={addTrial}>
                 <input value={prospect} onChange={(e) => setProspect(e.target.value)} placeholder="Prénom du prospect" style={{ flex: 1, minWidth: 140 }} aria-label="Prénom du prospect" />
                 {role === 'owner' && <select value={tCoach} onChange={(e) => setTCoach(e.target.value)} aria-label="Coach">{data.coaches.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+                <SourceSelect value={src} onChange={setSrc} coaches={data.coaches} style={{ maxWidth: 190 }} />
                 <button className="btn small">Ajouter</button>
               </form>
             )}

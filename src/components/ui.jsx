@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { PALETTE } from '../lib/method'
+import { PALETTE, SOLID, SOURCES } from '../lib/method'
 
 export function Modal({ title, onClose, children, wide }) {
   useEffect(() => {
@@ -19,6 +19,28 @@ export function Modal({ title, onClose, children, wide }) {
 
 export function Pill({ cls = 'neutral', children, title }) {
   return <span className={'pill ' + cls} title={title}>{children}</span>
+}
+
+/** Taux d'inscription. Gris et « tendance » tant qu'il y a trop peu d'essais terminés. */
+export function Rate({ ok, n }) {
+  if (!n) return <span className="sub">—</span>
+  const v = ok / n
+  return n < SOLID
+    ? <span title={'Moins de ' + SOLID + ' essais terminés : pas assez de données pour juger'}><Pill cls="weak">{Math.round(v * 100)} %</Pill> <span className="sub">tendance</span></span>
+    : <Pill cls={v >= 0.75 ? 'good' : v >= 0.5 ? 'warn' : 'bad'}>{Math.round(v * 100)} %</Pill>
+}
+
+/** « Comment tu nous as connus ? ». Valeur : { source, brought_by } */
+export function SourceSelect({ value, onChange, coaches, ...rest }) {
+  const v = value.source === 'coach' && value.brought_by ? 'coach:' + value.brought_by : value.source || ''
+  return (
+    <select aria-label="Comment tu nous as connus ?" {...rest} value={v} onChange={(e) => { const [source, id] = e.target.value.split(':'); onChange({ source: source || null, brought_by: id || null }) }}>
+      <option value="">Comment connu ?</option>
+      {Object.entries(SOURCES).filter(([k]) => k !== 'coach').map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+      {value.source === 'coach' && !value.brought_by && <option value="coach">{SOURCES.coach}</option>}
+      {coaches.map((c) => <option key={c.id} value={'coach:' + c.id}>Invité par {c.name}</option>)}
+    </select>
+  )
 }
 
 export function Empty({ children }) {
