@@ -89,6 +89,10 @@ Logo (`logo_url`) et deux couleurs par salle (`boxes.brand_color`, `brand_side`)
 
 `admin_box_quality` : par salle, taux de transformation sur 90 jours et part de points efficaces dans la dernière évaluation de chaque coach.
 
+## Salles jumelles
+
+Une salle créée dans la console l'est aussi dans l'Academy (`admin_sync_academy` → `link_upsert_box`), et inversement (`sync_box` → `academy_upsert_box`) : nom, ville, une fiche coach = un code relié. Une salle du même nom pas encore reliée est rattachée, jamais doublée. Relancer ne crée pas de doublon. Le lien est gardé par l'Academy (`boxes.socle_box_id`). Une suppression n'est pas recopiée. Logo et couleurs restent ici.
+
 ## Lien avec l'Academy
 
 `academy_coaches` et `academy_coach_stats` (migration `lien_academy`) donnent à l'Academy le taux de transformation (90 jours) et la dernière évaluation d'un coach, affichés sur son accueil de formation. Protégées par une clé : seule son empreinte est en base (`private.academy_link`). Le coach est relié à sa fiche par l'admin, dans l'Academy.

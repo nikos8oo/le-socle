@@ -7,6 +7,7 @@ import BrandColors from '../components/BrandColors'
 import { brandVars, logoColor } from '../lib/brand'
 import { logoProblem, removeLogo, uploadLogo } from '../lib/logo'
 import { stripeApi } from '../lib/stripe'
+import { ACADEMY_URL } from '../lib/academy'
 import { useSupport, waNumber } from '../lib/support'
 
 const STATUS = { pilote: ['warn', 'Pilote'], active: ['good', 'Active'], suspendue: ['bad', 'Suspendue'], archivee: ['neutral', 'Archivée'] }
@@ -162,6 +163,15 @@ function SupportCard({ toast }) {
   )
 }
 
+const academyBox = (id) => ACADEMY_URL + '#/admin/salles/' + id
+const codesText = (a) => a.codes + ' code' + (a.codes > 1 ? 's' : '') + ' (owner et coachs)'
+/** Crée ou met à jour la salle jumelle dans l'Academy */
+async function syncAcademy(id, opts) {
+  const { data, error } = await supabase.rpc('admin_sync_academy', { p_box: id, ...opts })
+  if (error) throw error
+  return data
+}
+
 async function copy(text, toast, msg) {
   try { await navigator.clipboard.writeText(text); toast(msg) } catch { window.prompt('Copie ce lien', text) }
 }
@@ -190,7 +200,9 @@ function BrandFields({ name, logo, onFile, onRemove, colors, setColors, hint, to
 }
 
 function NewBox({ toast, onClose, onDone }) {
-  const [f, setF] = useState({ name: '', city: '', email: '', status: 'pilote' })
+  const [f, setF] = useState({ name: '', city: '', email: '', status: 'pilote', coaches: '' })
+  const [twin, setTwin] = useState(true)
+  const [done, setDone] = useState(null)
   const [file, setFile] = useState(null)
   const [logo, setLogo] = useState('')
   const [hint, setHint] = useState(null)
@@ -211,21 +223,31 @@ function NewBox({ toast, onClose, onDone }) {
     const { error: e1 } = await supabase.from('boxes').update({ city: f.city.trim() || null, status: f.status, ...colors }).eq('id', id)
     if (e1) toast(e1.message)
     if (file) try { await uploadLogo(id, file) } catch (err) { toast('Salle créée, mais le logo n’est pas passé : ajoute-le depuis « Gérer ». ' + (err.message || '')) }
+    const names = [...new Set(f.coaches.split(/[,;\n]/).map((x) => x.trim().slice(0, 60)).filter(Boolean))]
+    if (names.length) {
+      const { error: e3 } = await supabase.from('coaches').insert(names.map((name) => ({ box_id: id, name })))
+      if (e3) toast(e3.message)
+    }
+    let academy = null
+    if (twin) try { academy = await syncAcademy(id, { p_create: true }) } catch (err) { academy = { error: err.message } }
+    setDone({ academy, coaches: names.length })
     if (f.email.trim()) {
       const { data: inv, error: e2 } = await supabase.from('invitations').insert({ box_id: id, email: f.email.trim().toLowerCase(), role: 'owner' }).select().single()
       if (e2) toast(e2.message)
       else { setLink(inviteLink(inv.token)); copy(inviteLink(inv.token), toast, "Salle créée, lien d'invitation copié") }
     } else toast('Salle créée')
     setBusy(false)
-    if (!f.email.trim()) onDone()
   }
   return (
-    <Modal title="Nouvelle salle" onClose={link ? onDone : onClose}>
-      {link ? (
+    <Modal title="Nouvelle salle" onClose={done ? onDone : onClose}>
+      {done && !busy ? (
         <div className="stack">
-          <p>La salle <b>{f.name}</b> est créée. Envoie ce lien à <b>{f.email}</b> : il crée son compte avec cette adresse et arrive directement dans son espace, avec son logo et ses couleurs.</p>
-          <div className="linkbox"><code>{link}</code></div>
-          <div className="row end"><button className="btn ghost" onClick={() => copy(link, toast, 'Lien copié')}>Copier à nouveau</button><button className="btn" onClick={onDone}>Terminé</button></div>
+          <p>La salle <b>{f.name}</b> est créée{done.coaches ? ', avec ' + done.coaches + ' fiche' + (done.coaches > 1 ? 's' : '') + ' coach' : ''}.</p>
+          {done.academy && (done.academy.error ? <p className="notice">Pas encore créée dans l’Academy : {done.academy.error}. Réessaie depuis « Gérer ».</p>
+            : <p className="notice">{done.academy.created ? 'Créée aussi' : 'Reliée à la salle du même nom'} dans l’Academy, avec {codesText(done.academy)}. <a href={academyBox(done.academy.id)} target="_blank" rel="noreferrer">Voir les codes ↗</a></p>)}
+          {link && <><p>Envoie ce lien à <b>{f.email}</b> : il crée son compte avec cette adresse et arrive directement dans son espace, avec son logo et ses couleurs.</p>
+          <div className="linkbox"><code>{link}</code></div></>}
+          <div className="row end">{link && <button className="btn ghost" onClick={() => copy(link, toast, 'Lien copié')}>Copier à nouveau</button>}<button className="btn" onClick={onDone}>Terminé</button></div>
         </div>
       ) : (
         <form className="form" onSubmit={save}>
@@ -233,8 +255,10 @@ function NewBox({ toast, onClose, onDone }) {
           <label>Ville<input value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} placeholder="Ex. : Perpignan" /></label>
           <label>Statut<select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="pilote">Pilote</option><option value="active">Active</option></select></label>
           <label className="full">E-mail de l'owner (invitation)<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="owner@salle.fr" /></label>
+          <label className="full">Prénoms des coachs à former<input value={f.coaches} onChange={(e) => setF({ ...f, coaches: e.target.value })} placeholder="Ex. : Léa, Hugo, Mehdi" /></label>
+          <label className="inline full"><input type="checkbox" checked={twin} onChange={(e) => setTwin(e.target.checked)} /> Créer aussi la salle dans l’Academy, avec un code par coach</label>
           <BrandFields name={f.name} logo={logo} onFile={onFile} onRemove={() => { setFile(null); setLogo(''); setHint(null) }} colors={colors} setColors={setColors} hint={hint} toast={toast} />
-          <div className="row full end"><button type="button" className="btn ghost" onClick={onClose}>Annuler</button><button className="btn" disabled={busy}>Créer la salle</button></div>
+          <div className="row full end"><button type="button" className="btn ghost" onClick={onClose}>Annuler</button><button className="btn" disabled={busy}>{busy ? 'Création…' : 'Créer la salle'}</button></div>
         </form>
       )}
     </Modal>
@@ -251,6 +275,14 @@ function ManageBox({ box, toast, onClose, onChange, onOpen, onToggleModule }) {
   const [hint, setHint] = useState(null)
   const [colors, setColors] = useState(null)
   const [start, setStart] = useState('')
+  const [academy, setAcademy] = useState(null)
+  const [syncing, setSyncing] = useState(false)
+  useEffect(() => { syncAcademy(box.id, {}).then(setAcademy, (e) => setAcademy({ error: e.message })) }, [box.id])
+  async function sync() {
+    setSyncing(true)
+    try { const a = await syncAcademy(box.id, { p_create: true }); setAcademy(a); toast(a.created ? 'Salle créée dans l’Academy' : 'Academy à jour') } catch (e) { toast(e.message) }
+    setSyncing(false)
+  }
   useEffect(() => {
     supabase.from('boxes').select('logo_url, brand_color, brand_side, support_start').eq('id', box.id).single().then(({ data }) => {
       setLogo(data?.logo_url || ''); if (data) setColors({ brand_color: data.brand_color, brand_side: data.brand_side }); setStart(data?.support_start || '')
@@ -278,7 +310,10 @@ function ManageBox({ box, toast, onClose, onChange, onOpen, onToggleModule }) {
     e.preventDefault()
     const { error } = await supabase.from('boxes').update({ name: f.name.trim(), status: f.status, city: f.city.trim() || null, admin_notes: f.admin_notes.trim() || null, ...(colors ? { ...colors, support_start: start || null } : {}) }).eq('id', box.id)
     if (error) return toast(error.message)
-    toast('Salle mise à jour')
+    // nom et ville suivent dans l'Academy ; si elle ne répond pas, la salle est quand même enregistrée ici
+    let miss = false
+    if (academy?.linked) try { setAcademy(await syncAcademy(box.id, { p_rename: true })) } catch { miss = true }
+    toast(miss ? 'Salle mise à jour ici, mais pas dans l’Academy' : 'Salle mise à jour')
     onChange()
   }
   async function invite(e) {
@@ -321,6 +356,13 @@ function ManageBox({ box, toast, onClose, onChange, onOpen, onToggleModule }) {
           <label className="full">Notes privées (visibles par toi seul)<textarea value={f.admin_notes} onChange={(e) => setF({ ...f, admin_notes: e.target.value })} placeholder="Ex. : contrat signé le…, prochaine visio le…, point d'attention…" /></label>
           <div className="row full end"><button className="btn ghost" type="button" onClick={() => onOpen(box.id)}>Ouvrir la salle</button><button className="btn">Enregistrer</button></div>
         </form>
+
+        <div className="prow">
+          <div style={{ flex: 1 }}><b>Academy</b> {academy && !academy.error && <Pill cls={academy.linked ? 'good' : 'neutral'}>{academy.linked ? 'Reliée' : 'Pas reliée'}</Pill>}
+            <div className="sub">{!academy ? 'Vérification…' : academy.error ? academy.error : academy.linked ? codesText(academy) + ', ' + academy.used + ' utilisé' + (academy.used > 1 ? 's' : '') + '. Si tu ajoutes des fiches coach, mets à jour pour créer leurs codes.' : 'Crée la même salle dans l’Academy, avec un code par fiche coach. Si une salle du même nom y existe déjà, elle est reliée.'}</div></div>
+          {academy?.linked && <a className="btn small ghost" style={{ textDecoration: 'none' }} href={academyBox(academy.id)} target="_blank" rel="noreferrer">Voir les codes ↗</a>}
+          {academy && !academy.error && <button type="button" className="btn small" disabled={syncing} onClick={sync}>{syncing ? '…' : academy.linked ? 'Mettre à jour' : 'Créer dans l’Academy'}</button>}
+        </div>
 
         <div className="prow">
           <div style={{ flex: 1 }}><b>Module réservations</b> <Pill cls={box.booking_module ? 'good' : 'neutral'}>{box.booking_module ? 'Activé' : 'Coupé'}</Pill><div className="sub">{box.booking_module ? 'Inscription des adhérents par code salle, réservation des cours, formules en boutique et paiement en ligne.' : 'DS Box se pose à côté du logiciel de la salle : pilotage, équipe, essais, rentabilité. Pas de réservation ni de boutique adhérent.'}</div></div>
