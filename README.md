@@ -74,9 +74,9 @@ Onglet **Planning** (owner) : déposer l'export du logiciel de réservation. Une
 
 **Séances d'essai** (owner) : pour chaque coach, au choix de l'owner, « Donner une prime » (`coach_bonuses`, lisible par l'owner seul) ou « Continuer la formation » (évaluer un cours avec la fiche du Note Book Coach et le respect de la Charte : 15 points, `FICHE` dans `src/lib/method.js`, ou le prévoir : rappel « Évaluer un cours de … »). Sous 10 essais terminés (`SOLID`), le taux est grisé et présenté comme une tendance.
 
-## Avant / après
+## Tableau de bord d'une salle
 
-Onglet owner **Avant / après** (`box_impact`). La date de départ (`boxes.support_start`) se règle dans la console, « Gérer ». Avant = 90 jours précédents ; après = depuis le début, 90 derniers jours au plus. Transformation, essais par mois, rétention, cours évalués (premier et dernier), puis coach par coach.
+Onglet owner **Tableau de bord** : chiffres du moment, puis avant / après (`box_impact`). C'est la page qui s'ouvre quand l'admin clique sur une salle dans la console. La date de départ (`boxes.support_start`) se règle dans la console, « Gérer ». Avant = 90 jours précédents ; après = depuis le début, 90 derniers jours au plus. Transformation, essais par mois, rétention, cours évalués (premier et dernier), puis coach par coach.
 - **Rétention** (`box_retention`) : personnes venues un mois et revenues le suivant, calculée dans le navigateur à l'import d'un fichier nominatif couvrant deux mois complets. Seuls les totaux partent en base.
 - **Source des essais** (`trials.source`, `brought_by`) : « Comment tu nous as connus ? », et le coach qui a fait venir la personne.
 - Démo : `private.demo_impact`.

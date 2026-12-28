@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   CalendarDays, Sun, CalendarRange, Users, UserPlus, PartyPopper, BookOpen, Store, CreditCard, Building2, PiggyBank,
   UsersRound, Ticket, ListChecks, ShoppingBag, ShieldCheck, TrendingUp, GraduationCap, Moon, LogOut, ChevronUp, ArrowUpRight, LifeBuoy,
@@ -6,7 +6,7 @@ import {
 import { ACADEMY_URL } from '../lib/academy'
 
 const ICONS = {
-  today: Sun, planning: CalendarRange, members: Users, trials: UserPlus, impact: TrendingUp, events: PartyPopper, resources: BookOpen,
+  today: Sun, planning: CalendarRange, members: Users, trials: UserPlus, stats: TrendingUp, events: PartyPopper, resources: BookOpen,
   infos: Building2, finance: PiggyBank, plans: Store, payments: CreditCard, team: UsersRound,
   book: CalendarDays, mine: Ticket, shop: ShoppingBag, admin: ShieldCheck, tasks: ListChecks,
 }
@@ -35,6 +35,15 @@ export function Brand({ dark, box }) {
  */
 export default function Shell({ box, label, items, settings = [], current, onNav, email, name, badge, dark, onTheme, academy, support, menuItems, onSignOut, children }) {
   const [open, setOpen] = useState(false)
+  const menu = useRef(null)
+  // le menu du compte se ferme en cliquant ailleurs ou avec Échap
+  useEffect(() => {
+    if (!open) return
+    const out = (e) => { if (!menu.current?.contains(e.target)) setOpen(false) }
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', out); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('keydown', esc) }
+  }, [open])
   const NavBtn = ([k, l, d]) => {
     const I = ICONS[k] || BookOpen
     return (
@@ -63,14 +72,14 @@ export default function Shell({ box, label, items, settings = [], current, onNav
             <a className="navbtn" href={support} target="_blank" rel="noreferrer" title="Écrire à Drill's &amp; Skills sur WhatsApp"><LifeBuoy size={17} /> <span>Contacter le support</span> <ArrowUpRight size={14} className="ext" /></a>
           )}
           <button className="navbtn" onClick={onTheme}>{dark ? <Sun size={17} /> : <Moon size={17} />} <span>{dark ? 'Version claire' : 'Version sombre'}</span></button>
-          <div className="menu usermenu">
+          <div className="menu usermenu" ref={menu}>
             <button className="usercard" onClick={() => setOpen(!open)} aria-expanded={open}>
               <span className="avatar">{(name || email || '?')[0].toUpperCase()}</span>
               <span className="who"><b>{name || email}</b><small>{badge}</small></span>
               <ChevronUp size={16} className="chev" />
             </button>
             {open && (
-              <div className="menupanel up" onMouseLeave={() => setOpen(false)}>
+              <div className="menupanel up">
                 <div className="sub" style={{ padding: '4px 8px' }}>{email}</div>
                 {menuItems?.(() => setOpen(false))}
                 {academy && <a className="menulink mobile-only" href={ACADEMY_URL} target="_blank" rel="noreferrer">🎓 DS Academy, la formation ↗</a>}

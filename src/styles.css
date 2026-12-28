@@ -420,7 +420,8 @@ input[type=tel],input[type=url],input[type=search]{background:var(--bg);border:1
 .usercard .who small{font-size:11.5px;color:rgba(var(--side-rgb),.45);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .usercard .chev{color:rgba(var(--side-rgb),.4);flex-shrink:0}
 .usermenu{position:relative}
-.menupanel.up{position:absolute;bottom:calc(100% + 8px);left:0;right:0;margin:0}
+.menupanel.up{position:absolute;top:auto;bottom:calc(100% + 8px);left:0;right:0;margin:0;min-width:0;max-height:60vh;overflow-y:auto}
+.menupanel.up>.sub{overflow-wrap:anywhere}
 .mobile-only{display:none !important}
 :root[data-theme="dark"] .side{border-right:1px solid #1d1c21}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .side{border-right:1px solid #1d1c21}}
@@ -478,3 +479,22 @@ input[type=tel],input[type=url],input[type=search]{background:var(--bg);border:1
 .impact .kpi b .now{font-size:28px;color:var(--ink)}
 .kpi b .delta{font-family:var(--body);font-size:13px;font-weight:700}
 .kpi b .delta.up{color:var(--good)}.kpi b .delta.down{color:var(--bad)}.kpi b .delta.flat{color:var(--muted)}
+
+/* Console : une carte par salle, cliquable */
+.boxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.boxcard{border:1px solid var(--line);border-radius:18px;background:var(--surface);display:flex;flex-direction:column;overflow:hidden;transition:box-shadow .15s,border-color .15s}
+.boxcard:hover{border-color:var(--muted);box-shadow:0 8px 24px rgba(15,28,32,.08)}
+.boxcard .open{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:14px;padding:16px;flex:1}
+.boxcard .open:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;border-radius:18px}
+.boxcard .top{display:flex;gap:12px;align-items:center}
+.boxcard .top>div{min-width:0;flex:1}.boxcard .top b{font-family:var(--display);font-size:18px;line-height:1.2;display:block}
+.boxcard .mark{width:46px;height:46px;border-radius:12px;flex-shrink:0;display:grid;place-items:center;font-family:var(--display);font-weight:800;object-fit:contain;background:var(--side);color:var(--mark);border:1px solid var(--line)}
+.boxcard img.mark{background:#fff}
+.boxcard .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 8px}
+.boxcard .nums span{display:block;font-size:12px;color:var(--muted)}.boxcard .nums b{font-family:var(--display);font-size:20px;font-variant-numeric:tabular-nums}
+.boxcard .foot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
+.boxcard .foot .sub{font-size:12.5px;color:var(--muted)}.boxcard .foot .warntxt{color:var(--warn)}
+.go{font-weight:600;font-size:14px;color:var(--accent)}
+.adminbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:-4px}
+button.kpi{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:10px;background:var(--bg);border:1px solid transparent}
+button.kpi:hover{border-color:var(--sage)}button.kpi:focus-visible{outline:2px solid var(--accent)}

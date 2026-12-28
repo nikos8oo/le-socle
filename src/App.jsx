@@ -17,13 +17,13 @@ import Plans from './views/Plans'
 import AdminConsole from './views/AdminConsole'
 import Payments from './views/Payments'
 import BoxInfo from './views/BoxInfo'
-import Impact from './views/Impact'
+import Dashboard from './views/Dashboard'
 import Finance from './views/Finance'
 import { applyBrand } from './lib/brand'
 import Shell, { Brand } from './components/Shell'
 
 // Onglets du quotidien dans la barre ; la gestion de la salle dans la roue des réglages
-const OWNER_TABS = [['today', "Aujourd'hui"], ['planning', 'Planning'], ['members', 'Adhérents'], ['trials', "Séances d'essai"], ['impact', 'Avant / après'], ['events', 'Événements']]
+const OWNER_TABS = [['stats', 'Tableau de bord'], ['today', "Aujourd'hui"], ['planning', 'Planning'], ['members', 'Adhérents'], ['trials', "Séances d'essai"], ['events', 'Événements']]
 const OWNER_SETTINGS = [['infos', 'Infos de la salle', 'Nom, logo, coordonnées, message de bienvenue'], ['finance', 'Rentabilité', 'Charges, salaires, revenu réel par adhérent'], ['plans', 'Formules et tarifs', 'Ce que tes adhérents achètent, demandes à valider'], ['payments', 'Paiement en ligne', 'Ton compte Stripe et l’encaissement par carte'], ['team', 'Équipe', 'Coachs, observations, accès'], ['resources', 'Ressources', 'Documents de la méthode, formation']]
 const ATH_TABS = [['book', 'Réserver'], ['mine', 'Mes réservations'], ['shop', 'Boutique']]
 const COACH_TABS = [['today', "Aujourd'hui"], ['planning', 'Planning'], ['trials', 'Mes essais'], ['events', 'Événements'], ['resources', 'Ressources']]
@@ -97,7 +97,7 @@ export default function App() {
       if (session.user.user_metadata?.join_code) supabase.auth.updateUser({ data: { join_code: null } })
     }
     const [{ data: bx }, { data: mem }, { data: adm }] = await Promise.all([
-      supabase.from('boxes').select('id, name, settings, join_code, stripe_account_id, stripe_charges_enabled, logo_url, tagline, address, postal_code, city, phone, email, website, instagram, siret, opening_hours, welcome_message, rules_url, is_demo, booking_module, brand_color, brand_side').order('created_at'),
+      supabase.from('boxes').select('id, name, settings, join_code, stripe_account_id, stripe_charges_enabled, logo_url, tagline, address, postal_code, city, phone, email, website, instagram, siret, opening_hours, welcome_message, rules_url, is_demo, booking_module, brand_color, brand_side, support_start').order('created_at'),
       supabase.from('box_members').select('box_id, role, coach_id').eq('user_id', uid),
       supabase.from('platform_admins').select('user_id').eq('user_id', uid),
     ])
@@ -164,7 +164,7 @@ export default function App() {
           email={session.user.email} name={userName} badge="Admin" dark={effDark0} onTheme={() => { const t = effDark0 ? 'light' : 'dark'; setTheme(t); localStorage.setItem('socle-theme', t) }}
           menuItems={(close) => hasOther && <button onClick={() => { close(); switchSpace() }}>Passer à mon espace athlète</button>}
           onSignOut={() => { localStorage.removeItem('socle-box'); supabase.auth.signOut() }}>
-          <AdminConsole toast={toast} onOpen={async (id) => { await loadBoxes(); setBoxId(id); localStorage.setItem('socle-box', id); setTab('today') }} />
+          <AdminConsole toast={toast} onOpen={async (id) => { await loadBoxes(); setBoxId(id); localStorage.setItem('socle-box', id); setTab('stats'); window.scrollTo(0, 0) }} />
         </Shell>
         {toastNode}
       </>
@@ -201,6 +201,10 @@ export default function App() {
         )}
         onSignOut={() => { localStorage.removeItem('socle-box'); supabase.auth.signOut() }}>
       <main>
+        {isAdmin && space === 'salle' && <div className="adminbar">
+          <button className="btn small ghost" onClick={() => { setBoxId(null); localStorage.removeItem('socle-box') }}>← Toutes les salles</button>
+          {spaceBoxes.length > 1 && <select aria-label="Changer de salle" value={box.id} onChange={(e) => { setBoxId(e.target.value); localStorage.setItem('socle-box', e.target.value) }}>{spaceBoxes.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}
+        </div>}
         <div className="head">{box.logo_url && <img className="headlogo" src={box.logo_url} alt="" />}<h1 className="boxname">{box.name}</h1>{box.is_demo && <span className="pill warn">Mode démo</span>}{inSettings && <span className="crumb">⚙ Réglages · {inSettings[1]}</span>}</div>
         {error && <p className="notice">Erreur de chargement : {error} <button className="btn small ghost" onClick={reload}>Réessayer</button></p>}
         {role === 'adherent' && !box.booking_module ? <div className="card"><h2>Réservations indisponibles</h2><p className="sub">{box.name} n'utilise pas la réservation en ligne dans DS Box. Continue de réserver tes cours avec l'outil habituel de ta salle.</p></div> : role === 'adherent' ? <Athlete box={box} tab={current} toast={toast} /> : !data ? <div className="loading">Chargement…</div> : (
@@ -212,7 +216,7 @@ export default function App() {
             {current === 'payments' && <Payments {...ctx} />}
             {current === 'infos' && <BoxInfo {...ctx} onBoxChange={loadBoxes} />}
             {current === 'finance' && <Finance {...ctx} />}
-            {current === 'impact' && <Impact {...ctx} />}
+            {current === 'stats' && <Dashboard {...ctx} goTo={setTab} />}
             {current === 'trials' && <Trials {...ctx} />}
             {current === 'events' && <Events {...ctx} />}
             {current === 'team' && <Team {...ctx} />}

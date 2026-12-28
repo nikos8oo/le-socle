@@ -4,7 +4,7 @@ import { fmt } from '../lib/dates'
 import { money } from '../lib/plans'
 import { Empty, Modal, Pill } from '../components/ui'
 import BrandColors from '../components/BrandColors'
-import { logoColor } from '../lib/brand'
+import { brandVars, logoColor } from '../lib/brand'
 import { logoProblem, removeLogo, uploadLogo } from '../lib/logo'
 import { stripeApi } from '../lib/stripe'
 import { useSupport, waNumber } from '../lib/support'
@@ -26,10 +26,10 @@ export default function AdminConsole({ toast, onOpen }) {
   const [sel, setSel] = useState(null)
 
   const load = useCallback(async () => {
-    const [{ data, error }, { data: qual }] = await Promise.all([supabase.rpc('admin_overview'), supabase.rpc('admin_box_quality')])
+    const [{ data, error }, { data: qual }, { data: looks }] = await Promise.all([supabase.rpc('admin_overview'), supabase.rpc('admin_box_quality'), supabase.from('boxes').select('id, logo_url, brand_color, brand_side')])
     if (error) return toast(error.message)
     const by = Object.fromEntries((qual || []).map((x) => [x.box_id, x]))
-    setRows((data || []).map((r) => ({ ...r, q: by[r.id] || { signed: 0, finished: 0, eval_ok: 0, eval_total: 0, ret_active: 0, ret_kept: 0 } })))
+    setRows((data || []).map((r) => ({ ...r, ...(looks || []).find((x) => x.id === r.id), q: by[r.id] || { signed: 0, finished: 0, eval_ok: 0, eval_total: 0, ret_active: 0, ret_kept: 0 } })))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, [load])
 
@@ -75,7 +75,7 @@ export default function AdminConsole({ toast, onOpen }) {
     <main>
       <div className="head"><h1 className="boxname">Console Drill's &amp; Skills</h1></div>
       <div className="kpis">
-        <div className="kpi"><span>Salles</span><b>{live.length}</b><span>{rows.filter((r) => r.status === 'active').length} actives · {rows.filter((r) => r.status === 'pilote').length} pilotes</span></div>
+        <div className="kpi"><span>Salles</span><b>{live.length}</b><span>{[['active', 'active'], ['pilote', 'pilote']].map(([k, l]) => { const n = live.filter((r) => r.status === k).length; return n + ' ' + l + (n > 1 ? 's' : '') }).join(' · ')}</span></div>
         <div className="kpi"><span>Adhérents</span><b>{live.reduce((a, r) => a + r.adherents, 0)}</b><span>{live.reduce((a, r) => a + r.coaches, 0)} coachs</span></div>
         <div className="kpi"><span>Revenu mensuel des salles</span><b>{money(live.reduce((a, r) => a + r.mrr_cents, 0))}</b><span>abonnements actifs</span></div>
         <div className="kpi"><span>Réservations (30 j)</span><b>{live.reduce((a, r) => a + r.bookings_30, 0)}</b><span>{live.reduce((a, r) => a + r.presents_30, 0)} présences</span></div>
@@ -93,29 +93,33 @@ export default function AdminConsole({ toast, onOpen }) {
             <button className="btn" onClick={() => setCreating(true)}>Nouvelle salle</button>
           </div>
         </div>
-        <div className="scroll"><table>
-          <thead><tr><th>Salle</th><th>Statut</th><th>Owner</th><th>Rétention</th><th>Transfo 90 j</th><th>Évaluation coachs</th><th>Adhérents</th><th>Abonnés</th><th>Revenu / mois</th><th>Module réservations</th><th>Paiement CB</th><th>Réserv. 30 j</th><th>Activité</th><th></th></tr></thead>
-          <tbody>
-            {list.map((r) => (
-              <tr key={r.id}>
-                <td><b>{r.name}</b> {r.is_demo && <Pill cls="warn">Démo</Pill>}<div className="sub">{r.city ? r.city + ' · ' : ''}code {r.join_code}</div></td>
-                <td><Pill cls={STATUS[r.status][0]}>{STATUS[r.status][1]}</Pill></td>
-                <td>{r.owners ? <span className="sub">{r.owners}</span> : r.pending_invites ? <Pill cls="warn">Invitation en attente</Pill> : <Pill cls="bad">Pas d'owner</Pill>}</td>
-                <td>{r.q.ret_active ? <b>{Math.round(r.q.ret_kept / r.q.ret_active * 100)} %</b> : <span className="sub">—</span>}</td>
-                <td>{r.q.finished ? <><b>{Math.round(r.q.signed / r.q.finished * 100)} %</b><div className="sub">{r.q.signed} sur {r.q.finished}</div></> : <span className="sub">—</span>}</td>
-                <td>{r.q.eval_total ? <b>{Math.round(r.q.eval_ok / r.q.eval_total * 100)} %</b> : <span className="sub">—</span>}</td>
-                <td>{r.adherents}</td>
-                <td>{r.active_subs}</td>
-                <td>{money(r.mrr_cents)}</td>
-                <td><button className={'pill ' + (r.booking_module ? 'good' : 'neutral')} style={{ cursor: 'pointer', border: 0 }} title={r.booking_module ? 'Cliquer pour couper' : 'Cliquer pour activer'} onClick={() => toggleModule(r)}>{r.booking_module ? 'Activé' : 'Coupé'}</button></td>
-                <td>{!r.booking_module ? <span className="sub">—</span> : r.stripe_charges_enabled ? <Pill cls="good">Actif</Pill> : r.stripe_account_id ? <Pill cls="warn">En cours</Pill> : <Pill>Non</Pill>}</td>
-                <td>{r.bookings_30}{r.bookings_30 ? <span className="sub"> · {Math.round(r.presents_30 / r.bookings_30 * 100)} % venus</span> : null}</td>
-                <td className={r.last_activity && Date.now() - new Date(r.last_activity).getTime() <= 7 * 864e5 ? '' : 'warntxt'}>{ago(r.last_activity)}</td>
-                <td><div className="row"><button className="btn small" onClick={() => onOpen(r.id)}>Ouvrir</button>{r.is_demo ? <button className="btn small ghost" onClick={() => deleteDemo(r)}>Supprimer la démo</button> : <button className="btn small ghost" onClick={() => setSel(r)}>Gérer</button>}</div></td>
-              </tr>
-            ))}
-          </tbody>
-        </table></div>
+        <p className="sub">Clique sur une salle pour entrer dans son tableau de bord.</p>
+        <div className="boxgrid">
+          {list.map((r) => { const rate = (a, b) => (b ? Math.round(a / b * 100) + ' %' : '—'); return (
+            <div className="boxcard" key={r.id}>
+              <button className="open" onClick={() => onOpen(r.id)} aria-label={'Ouvrir le tableau de bord de ' + r.name}>
+                <div className="top">
+                  {r.logo_url ? <img className="mark" src={r.logo_url} alt="" /> : <span className="mark" style={brandVars(r, false)}>{r.name.replace(/^(d[ée]mo · )?(crossfit )?/i, '').slice(0, 2).toUpperCase()}</span>}
+                  <div><b>{r.name}</b><span className="sub">{[r.city, r.coaches + ' coach' + (r.coaches > 1 ? 's' : '')].filter(Boolean).join(' · ')}</span></div>
+                  {r.is_demo ? <Pill cls="warn">Démo</Pill> : <Pill cls={STATUS[r.status][0]}>{STATUS[r.status][1]}</Pill>}
+                </div>
+                <div className="nums">
+                  <div><span>Adhérents</span><b>{r.adherents}</b></div>
+                  <div><span>Rétention</span><b>{rate(r.q.ret_kept, r.q.ret_active)}</b></div>
+                  <div><span>Transfo 90 j</span><b>{rate(r.q.signed, r.q.finished)}</b></div>
+                  <div><span>Cours évalués</span><b>{rate(r.q.eval_ok, r.q.eval_total)}</b></div>
+                  <div><span>Abonnés</span><b>{r.active_subs}</b></div>
+                  <div><span>Revenu / mois</span><b>{Math.round(r.mrr_cents / 100).toLocaleString('fr-FR')} €</b></div>
+                </div>
+                <span className="go">Voir le tableau de bord →</span>
+              </button>
+              <div className="foot">
+                <span className={'sub' + (r.last_activity && Date.now() - new Date(r.last_activity).getTime() <= 7 * 864e5 ? '' : ' warntxt')}>{r.is_demo || r.owners ? 'Activité : ' + ago(r.last_activity) : r.pending_invites ? 'Invitation en attente' : 'Pas encore d’owner'}</span>
+                {r.is_demo ? <button className="btn small ghost" onClick={() => deleteDemo(r)}>Supprimer la démo</button> : <button className="btn small ghost" onClick={() => setSel(r)}>Gérer</button>}
+              </div>
+            </div>
+          ) })}
+        </div>
         {!list.length && <Empty>Aucune salle.</Empty>}
       </div>
 
