@@ -12,6 +12,15 @@ function chip(name, types) {
   return { background: p[0], color: p[1] }
 }
 
+// une couleur par coach, dans l'ordre d'arrivée dans l'équipe : elle ne change pas quand on ajoute quelqu'un
+const COACH_COLORS = ['#1f5fbf', '#a3307d', '#0b7a6f', '#a84a0b', '#6a3fc0', '#b3262e', '#4c6b12', '#475569']
+function CoachTag({ id, coaches }) {
+  const list = [...coaches].sort((a, b) => (a.created_at || '').localeCompare(b.created_at || '') || a.name.localeCompare(b.name))
+  const i = list.findIndex((c) => c.id === id)
+  if (i < 0) return <span className="cname none">Sans coach</span>
+  return <span className="cname"><i style={{ background: COACH_COLORS[i % COACH_COLORS.length] }} aria-hidden="true">{list[i].name.trim()[0]?.toUpperCase()}</i>{list[i].name}</span>
+}
+
 export default function Planning({ box, role, data, reload, toast, log, onBoxChange }) {
   const [mode, setMode] = useState(role === 'owner' ? 'lecture' : 'grille')
   const [edit, setEdit] = useState(null)
@@ -96,7 +105,7 @@ export default function Planning({ box, role, data, reload, toast, log, onBoxCha
                       return (
                         <td key={d}>
                           <div className={'pslot' + (cs.length > 1 ? ' multi' : '')}>
-                            {cs.map((c) => <button key={c.id} className="pchip" style={chip(c.type_name, types)} disabled={role !== 'owner'} onClick={() => setEdit(c)}><b>{c.type_name}</b><small>{c.label ? c.label + ' · ' : ''}{c.capacity} pl.{c.test_since ? ' · test' : ''}</small>{c.coach_id && <small className="pcoach">{(data.coaches.find((x) => x.id === c.coach_id) || {}).name}</small>}</button>)}
+                            {cs.map((c) => <button key={c.id} className="pchip" style={chip(c.type_name, types)} disabled={role !== 'owner'} onClick={() => setEdit(c)}><b>{c.type_name}</b><small>{c.label ? c.label + ' · ' : ''}{c.capacity} pl.{c.test_since ? ' · test' : ''}</small><CoachTag id={c.coach_id} coaches={data.coaches} /></button>)}
                             {role === 'owner' && cs.length < 3 && <button className={'pchip empty' + (cs.length ? ' mini' : '')} onClick={() => setEdit({ weekday: d, start_time: h, type_name: types[0].name, capacity: 15, siblings: cs.length })} aria-label={(cs.length ? 'Ajouter un cours en même temps ' : 'Ajouter un cours ') + JOURS[d] + ' ' + h} title={cs.length ? 'Ajouter un cours en même temps' : 'Ajouter un cours'}>+</button>}
                           </div>
                         </td>
@@ -106,8 +115,8 @@ export default function Planning({ box, role, data, reload, toast, log, onBoxCha
                     return (
                       <td key={d}><div className={'pslot' + (cs.length > 1 ? ' multi' : '')}>{cs.map((c) => {
                         const r = stats.per[c.id]
-                        if (!r || !r.n) return <div key={c.id} className="hcell nodata"><span className="tag" style={chip(c.type_name, types)}>{c.type_name}</span><b>—</b><small>{c.label ? c.label + ' · ' : ''}pas de saisie</small></div>
-                        return <div key={c.id} className={'hcell ' + heat(r.rate)} title={status(c, r).reco}><span className="tag" style={chip(c.type_name, types)}>{c.type_name}{c.test_since ? ' · test' : ''}</span><b>{num(r.rate * 100)} %</b><small>{num(r.avg, 1)} / {c.capacity} · {r.n} séances</small></div>
+                        if (!r || !r.n) return <div key={c.id} className="hcell nodata"><span className="tag" style={chip(c.type_name, types)}>{c.type_name}</span><b>—</b><small>{c.label ? c.label + ' · ' : ''}pas de saisie</small><CoachTag id={c.coach_id} coaches={data.coaches} /></div>
+                        return <div key={c.id} className={'hcell ' + heat(r.rate)} title={status(c, r).reco}><span className="tag" style={chip(c.type_name, types)}>{c.type_name}{c.test_since ? ' · test' : ''}</span><b>{num(r.rate * 100)} %</b><small>{num(r.avg, 1)} / {c.capacity} · {r.n} séances</small><CoachTag id={c.coach_id} coaches={data.coaches} /></div>
                       })}</div></td>
                     )
                   })}
@@ -129,8 +138,8 @@ export default function Planning({ box, role, data, reload, toast, log, onBoxCha
         <div className="card">
           <h3>Créneau par créneau</h3>
           <div className="scroll"><table>
-            <thead><tr><th>Créneau</th><th>Cours</th><th>Moyenne</th><th>Taux</th><th>Statut</th><th>Conseil</th></tr></thead>
-            <tbody>{data.courses.map((c) => { const r = stats.per[c.id], s = status(c, r); return <tr key={c.id}><td>{JOURS[c.weekday]} {hhmm(c.start_time)}{c.label ? ' · ' + c.label : ''}</td><td><TypeTag name={c.type_name} types={types} /></td><td>{r.n ? num(r.avg, 1) + ' / ' + c.capacity : '—'}</td><td>{r.n ? num(r.rate * 100) + ' %' : '—'}</td><td><Pill cls={s.cls}>{s.txt}</Pill></td><td className="sub">{s.reco}</td></tr> })}</tbody>
+            <thead><tr><th>Créneau</th><th>Cours</th><th>Coach</th><th>Moyenne</th><th>Taux</th><th>Statut</th><th>Conseil</th></tr></thead>
+            <tbody>{data.courses.map((c) => { const r = stats.per[c.id], s = status(c, r); return <tr key={c.id}><td>{JOURS[c.weekday]} {hhmm(c.start_time)}{c.label ? ' · ' + c.label : ''}</td><td><TypeTag name={c.type_name} types={types} /></td><td><CoachTag id={c.coach_id} coaches={data.coaches} /></td><td>{r.n ? num(r.avg, 1) + ' / ' + c.capacity : '—'}</td><td>{r.n ? num(r.rate * 100) + ' %' : '—'}</td><td><Pill cls={s.cls}>{s.txt}</Pill></td><td className="sub">{s.reco}</td></tr> })}</tbody>
           </table></div>
         </div>
       )}

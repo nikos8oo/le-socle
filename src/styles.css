@@ -507,3 +507,13 @@ button.kpi:hover{border-color:var(--sage)}button.kpi:focus-visible{outline:2px s
 .oktxt{color:var(--good);font-weight:600}
 label .warntxt{font-weight:600}
 .authcard .codeinput::placeholder{font-size:12.5px;letter-spacing:0;text-transform:none;font-weight:400}
+/* coach sur chaque case du planning */
+.cname{display:inline-flex;align-items:center;gap:6px;font-family:var(--body);font-size:13px;font-weight:600;line-height:1.2;text-transform:none;letter-spacing:0}
+.cname i{flex:none;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;color:#fff;font-size:10.5px;font-style:normal;font-weight:700;box-shadow:0 0 0 1px rgba(255,255,255,.55)}
+.cname.none{color:var(--muted);font-weight:500}
+.hcell .cname{margin-top:3px}
+.pchip .cname{margin:3px 0;font-size:12px}.pchip .cname.none{color:inherit;opacity:.75}
+.hcell.hbad{border-color:var(--sage)}.hcell.hgood{border-color:var(--good)}.hcell.hwarn{border-color:var(--warn)}
+.pslot .pchip{flex:1 0 auto;height:auto;padding:6px 8px;text-align:center}
+.pslot .pchip.mini{flex:0 0 auto;padding:0}
+.pslot .pchip b{font-size:15px;line-height:1.2}.pslot.multi .pchip b{font-size:14px}
