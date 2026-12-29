@@ -92,7 +92,7 @@ function toCap(v) {
   return m ? +m[1] : null
 }
 // « venu » sauf mention contraire : annulé, absent, liste d'attente…
-const NOT_CAME = /annul|cancel|absen|no.?show|attente|waiting|refus|desinscri|non venu|pas venu|excuse|supprim/
+const NOT_CAME = /\bannu\b|annul|cancel|absen|no.?show|attente|waiting|refus|desinscri|non venu|pas venu|excuse|supprim/
 export const came = (v) => { const s = norm(v); return !(NOT_CAME.test(s) || ['non', 'no', '0', 'false', 'faux', 'n'].includes(s)) }
 
 /* ---------- reconnaissance des colonnes ---------- */
@@ -106,7 +106,7 @@ const RULES = {
   capacity: [[/capacite|jauge/, 6], [/places? (max|total)|(nb|nombre).*places|max/, 5], [/^places$/, 4]],
   person: [[/^(nom complet|adherent|client|membre|participant|nom et prenom|prenom et nom|nom prenom|prenom nom|nom)$/, 6], [/nom.*(client|adherent|membre|participant)|(client|adherent|membre|participant).*nom/, 5]],
   first: [[/^prenom/, 6]],
-  coach: [[/coach|professeur|enseignant|animateur|encadrant|intervenant/, 6]],
+  coach: [[/coach|moniteur|professeur|enseignant|animateur|encadrant|intervenant/, 6]],
   status: [[/statut|status|etat/, 6], [/presence|present|venu/, 5], [/annul/, 3]],
 }
 const WRONG = {
@@ -142,6 +142,12 @@ function detectAt(rows, h) {
     })
     // une même colonne peut donner la date et l'heure, pas deux autres rôles
     if (best && !(role !== 'time' && Object.values(cols).includes(best.i))) { cols[role] = best.i; score += best.s }
+  }
+  // Deciplus, export par coach : la date du cours s'appelle « Date de Réservations ». Seulement si le fichier donne des totaux
+  // par séance : dans une liste nominative, ce serait la date à laquelle la personne a réservé.
+  if (cols.date === undefined && cols.count !== undefined) {
+    const i = head.findIndex((t, k) => /^date/.test(t) && !/creation|inscription|paiement|naissance|annulation|achat|fin\b|expir/.test(t) && fits('date', sample(rows, h, k)))
+    if (i >= 0) { cols.date = i; score += 3 }
   }
   // « lundi 04/01/2027 18:00 » : l'heure est dans la colonne date
   if (cols.time === undefined && cols.date !== undefined && fits('time', sample(rows, h, cols.date))) cols.time = cols.date
@@ -179,10 +185,13 @@ export function shortName(full, first, last, title = '') {
 const TRIAL = /\bessais?\b|decouverte|\btrial\b/
 export const isTrial = (v) => TRIAL.test(norm(v))
 
+/** Coaching individuel, bilan, accès libre : pas des cours collectifs, ils fausseraient le remplissage. */
+export const isSolo = (v) => /coaching (perso|indiv|prive)|\bbilans?\b|\bacces (muscu|libre)|personal training/.test(norm(v))
+
 /** Une ligne par séance : { day, time, name, present, cap, coaches } et, si le fichier est nominatif, qui est venu : { day, time, who, coach, trial } */
 export function sessions(rows, header, cols, before) {
   const map = new Map()
-  let skipped = 0, later = 0
+  let skipped = 0, later = 0, cancelled = 0, empty = 0
   const people = []
   const counted = isSet(cols.count)
   const at = (r, k) => (cols[k] === undefined || cols[k] === null ? undefined : r[cols[k]])
@@ -190,6 +199,9 @@ export function sessions(rows, header, cols, before) {
     const day = toDay(at(r, 'date')), time = toTime(at(r, 'time'))
     if (!day || !time) { skipped++; continue }
     if (day >= before) { later++; continue }
+    // totaux par séance : un cours annulé n'a pas eu lieu, et une case vide n'est pas « 0 présent »
+    if (counted && isSet(cols.status) && !came(at(r, 'status'))) { cancelled++; continue }
+    if (counted && blank(at(r, 'count'))) { empty++; continue }
     const name = String(at(r, 'course') ?? '').trim() || 'Cours'
     const k = day + '|' + time + '|' + norm(name)
     const s = map.get(k) || { day, time, name, present: 0, cap: 0, coaches: {} }
@@ -205,7 +217,7 @@ export function sessions(rows, header, cols, before) {
     s.cap = Math.max(s.cap, toCount(at(r, 'capacity')) || 0)
     map.set(k, s)
   }
-  return { list: [...map.values()].sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)), skipped, later, people }
+  return { list: [...map.values()].sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)), skipped, later, cancelled, empty, people }
 }
 
 /** Type de cours de la salle qui correspond le mieux au nom lu dans le fichier (null si aucun). */
@@ -225,10 +237,11 @@ export function plan(list, courses, names) {
     const type = names[norm(s.name)]
     if (!type || type === IGNORE) continue
     const wd = wdOf(s.day), k = wd + '|' + s.time + '|' + norm(type)
-    const x = slots.get(k) || { key: k, weekday: wd, time: s.time, type, cap: 0, days: {}, coaches: {} }
+    const x = slots.get(k) || { key: k, weekday: wd, time: s.time, type, cap: 0, days: {}, coaches: {}, dayCoach: {} }
     Object.entries(s.coaches || {}).forEach(([c, n]) => { x.coaches[c] = (x.coaches[c] || 0) + n })
+    if (topCoach(s.coaches)) x.dayCoach[s.day] = topCoach(s.coaches)
     x.days[s.day] = (x.days[s.day] || 0) + s.present
-    x.cap = Math.max(x.cap, s.cap)
+    x.cap = s.cap || x.cap // les séances sont triées par date : la jauge la plus récente gagne
     slots.set(k, x)
   }
   const known = [], fresh = [], unclear = []
@@ -256,6 +269,38 @@ export function findCoach(name, coaches) {
   return ok.length === 1 ? ok[0].id : null
 }
 export const topCoach = (tally) => (Object.entries(tally || {}).sort((a, b) => b[1] - a[1])[0] || [''])[0]
+
+/** Plusieurs fichiers de même format (un par coach, un par semaine) → un seul tableau. */
+export function joinSheets(parts) {
+  const [a, ...rest] = parts
+  const key = (p) => p.rows[p.header].map(norm).join('|')
+  const odd = rest.find((p) => key(p) !== key(a))
+  if (odd) throw new Error('« ' + odd.name + ' » n’a pas les mêmes colonnes que les autres : dépose-le à part.')
+  // la même ligne dans deux fichiers (périodes qui se chevauchent) ne compte qu'une fois
+  const seen = new Set(), rows = a.rows.slice(0, a.header + 1)
+  for (const p of parts) {
+    const mine = new Set()
+    for (const r of p.rows.slice(p.header + 1)) {
+      const k = JSON.stringify(r)
+      if (seen.has(k)) continue
+      mine.add(k); rows.push(r)
+    }
+    mine.forEach((k) => seen.add(k))
+  }
+  return { ...a, rows, name: parts.map((p) => p.name).join(', ') }
+}
+
+/** Séances données par un autre coach que le titulaire (remplacements), et remplacements notés que le fichier contredit. */
+export function coachDays(slots, coaches, overrides) {
+  const set = [], unset = []
+  for (const x of slots) for (const [day, name] of Object.entries(x.dayCoach || {})) {
+    const id = findCoach(name, coaches), was = overrides.find((o) => o.course_id === x.course.id && o.day === day)
+    if (!id) continue
+    if (id !== x.course.coach_id) { if (!was || was.coach_id !== id) set.push({ course_id: x.course.id, day, coach_id: id }) }
+    else if (was) unset.push({ course_id: x.course.id, day })
+  }
+  return { set, unset }
+}
 
 /** Séances d'essai du fichier pas encore notées. `back` : la personne est revenue ensuite, ou a une fiche adhérent. */
 export function findTrials(people, { trials, members, courses, coaches, since }) {

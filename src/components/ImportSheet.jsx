@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { JOURS, addDays, fmt, parse, today } from '../lib/dates'
 import { PALETTE } from '../lib/method'
-import { IGNORE, ROLES, detect, findCoach, findTrials, findVisits, guessType, isTrial, norm, plan, readFile, retention, sessions, topCoach } from '../lib/importSheet'
+import { IGNORE, ROLES, coachDays, detect, findCoach, findTrials, findVisits, guessType, isSolo, isTrial, joinSheets, norm, plan, readFile, retention, sessions, topCoach } from '../lib/importSheet'
 import { Modal } from './ui'
 
 const NEW = '__new'
@@ -16,14 +16,21 @@ export default function ImportSheet(props) {
   const [sheet, setSheet] = useState(null)
   const input = useRef(null)
 
-  async function take(file) {
-    if (!file) return
+  async function take(list) {
+    const files = [...(list || [])]
+    if (!files.length) return
     setErr(''); setBusy(true)
     try {
-      const sheets = (await readFile(file)).filter((s) => s.length > 1)
-      const d = detect(sheets)
-      if (!d) throw new Error('Ce fichier est vide.')
-      setSheet({ name: file.name, rows: sheets[d.sheet], header: d.header, cols: d.cols })
+      const parts = []
+      for (const file of files) {
+        const sheets = (await readFile(file)).filter((s) => s.length > 1)
+        const d = detect(sheets)
+        // un coach sans cours sur la période donne un fichier vide : on garde les autres
+        if (d) parts.push({ name: file.name, rows: sheets[d.sheet], header: d.header, cols: d.cols, score: d.score })
+      }
+      if (!parts.length) throw new Error('Ce fichier est vide.')
+      parts.sort((a, b) => b.score - a.score)
+      setSheet(joinSheets(parts))
     } catch (e) {
       setErr(/[àéèêùç’:]/.test(e.message || '') ? e.message : e.message === 'Ce fichier est vide.' ? e.message : 'Fichier illisible. Dépose un export Excel (.xlsx) ou CSV.')
     }
@@ -35,10 +42,10 @@ export default function ImportSheet(props) {
     <>
       <label className={'dropzone' + (over ? ' over' : '')}
         onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]) }}>
-        <input ref={input} type="file" accept=".xlsx,.xls,.csv,.txt" className="sr" disabled={busy} onChange={(e) => take(e.target.files[0])} />
+        onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files) }}>
+        <input ref={input} type="file" multiple accept=".xlsx,.xls,.csv,.txt" className="sr" disabled={busy} onChange={(e) => take(e.target.files)} />
         <b>{busy ? 'Lecture du fichier…' : 'Dépose ici l’export de ton logiciel de réservation'}</b>
-        <span className="sub">Une fois par semaine, en Excel ou CSV. Clique pour choisir le fichier. Planning, remplissage, séances d’essai et dernière venue des adhérents se mettent à jour. La liste des réservations reste sur ton appareil.</span>
+        <span className="sub">Une fois par semaine, en Excel (.xls ou .xlsx) ou CSV. Un fichier par coach ? Dépose-les tous ensemble. Planning, remplissage, séances d’essai et dernière venue des adhérents se mettent à jour. La liste des réservations reste sur ton appareil.</span>
         {err && <span className="droperr" role="alert">{err}</span>}
       </label>
       {sheet && <Review key={sheet.name + sheet.rows.length} sheet={sheet} onClose={() => setSheet(null)} {...props} />}
@@ -61,14 +68,14 @@ function Review({ sheet, onClose, box, data, types, reload, onBoxChange, toast, 
   const ready = isSet(cols.date) && isSet(cols.time)
   const [showCols, setShowCols] = useState(!ready)
 
-  const read = useMemo(() => (ready ? sessions(rows, header, cols, today()) : { list: [], skipped: 0, later: 0, people: [] }), [rows, header, cols, ready])
+  const read = useMemo(() => (ready ? sessions(rows, header, cols, today()) : { list: [], skipped: 0, later: 0, cancelled: 0, empty: 0, people: [] }), [rows, header, cols, ready])
   // nom lu dans le fichier → type de cours choisi (mémorisé par salle pour les prochains imports)
   const found = useMemo(() => {
     const m = new Map()
     read.list.forEach((s) => { const k = norm(s.name); const x = m.get(k) || { key: k, name: s.name, n: 0 }; x.n++; m.set(k, x) })
     return [...m.values()].sort((a, b) => b.n - a.n)
   }, [read])
-  const choice = (f) => names[f.key] ?? (saved[f.key] === IGNORE || typeNames.includes(saved[f.key]) ? saved[f.key] : guessType(f.name, typeNames) || (isTrial(f.name) && read.people.length ? IGNORE : NEW))
+  const choice = (f) => names[f.key] ?? (saved[f.key] === IGNORE || typeNames.includes(saved[f.key]) ? saved[f.key] : guessType(f.name, typeNames) || (isSolo(f.name) || (isTrial(f.name) && read.people.length) ? IGNORE : NEW))
   const target = (f) => { const c = choice(f); return c === NEW ? f.name.slice(0, 60) : c }
   const map = Object.fromEntries(found.map((f) => [f.key, target(f)]))
   const p = plan(read.list, data.courses, map)
@@ -80,8 +87,14 @@ function Review({ sheet, onClose, box, data, types, reload, onBoxChange, toast, 
   const nbDays = (x) => Object.keys(x.days).length
   const allDays = [...new Set(read.list.map((s) => s.day))].sort()
   const short = allDays.length > 0 && allDays.length <= 7
+  // sur plus de deux mois de fichier, deux fois ne suffisent pas à faire un créneau régulier
+  const often = allDays.length && addDays(allDays[0], 60) < allDays[allDays.length - 1] ? 3 : 2
   // un cours vu une seule fois est souvent un événement : décoché par défaut, sauf si le fichier ne couvre qu'une semaine
-  const wanted = (x) => (off[x.key] === undefined ? nbDays(x) > 1 || short : !off[x.key])
+  // de même pour un cours arrêté depuis plus d'un mois, ou qui a juste changé d'horaire
+  const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+  const stopped = (x) => Object.keys(x.days).sort().pop() < addDays(allDays[allDays.length - 1], -28)
+  const moved = (x) => data.courses.find((c) => c.weekday === x.weekday && norm(c.type_name) === norm(x.type) && Math.abs(mins(c.start_time) - mins(x.time)) <= 30)
+  const wanted = (x) => (off[x.key] === undefined ? (nbDays(x) >= often || short) && !stopped(x) && !moved(x) : !off[x.key])
   const cap = (x) => Math.max(1, Number(caps[x.key] ?? (x.cap || 15)) || 1)
   const left = {}
   const fresh = p.fresh.map((x) => {
@@ -96,6 +109,7 @@ function Review({ sheet, onClose, box, data, types, reload, onBoxChange, toast, 
   const kept = useMemo(() => { const d = read.list.map((s) => s.day).sort(); return retention(read.people, d[0], d[d.length - 1]) }, [read])
   const old = Object.fromEntries(data.attendance.map((a) => [a.course_id + '|' + a.day, a.present]))
   const replaced = p.known.reduce((a, x) => a + Object.entries(x.days).filter(([d, n]) => { const o = old[x.course.id + '|' + d]; return o !== undefined && o !== n }).length, 0)
+  const strangers = [...new Set([...p.known, ...adding].flatMap((x) => Object.values(x.dayCoach)))].filter((n) => !findCoach(n, data.coaches))
   const start = (box.settings || {}).suivi_debut
   const canMove = allDays.length > 0 && (!start || start > allDays[0])
 
@@ -109,14 +123,19 @@ function Review({ sheet, onClose, box, data, types, reload, onBoxChange, toast, 
         must(await supabase.from('course_types').upsert(newTypes.map((name, i) => ({ box_id: box.id, name, color_index: known.includes(name) ? types.find((t) => t.name === name).color_index : (types.length + i) % PALETTE.length })), { onConflict: 'box_id,name', ignoreDuplicates: true }))
       }
       const att = p.known.flatMap((x) => Object.entries(x.days).map(([day, present]) => ({ course_id: x.course.id, box_id: box.id, day, present })))
+      const slots = [...p.known]
       if (adding.length) {
-        const made = must(await supabase.from('courses').insert(adding.map((x) => ({ box_id: box.id, weekday: x.weekday, start_time: x.time, type_name: x.type, capacity: cap(x), coach_id: findCoach(topCoach(x.coaches), data.coaches) }))).select('id, weekday, start_time, type_name'))
+        const made = must(await supabase.from('courses').insert(adding.map((x) => ({ box_id: box.id, weekday: x.weekday, start_time: x.time, type_name: x.type, capacity: cap(x), coach_id: findCoach(topCoach(x.coaches), data.coaches) }))).select('id, weekday, start_time, type_name, coach_id'))
         for (const x of adding) {
           const c = made.find((y) => y.weekday === x.weekday && y.start_time.slice(0, 5) === x.time && y.type_name === x.type)
+          if (c) slots.push({ ...x, course: c })
           if (c) Object.entries(x.days).forEach(([day, present]) => att.push({ course_id: c.id, box_id: box.id, day, present }))
         }
       }
       for (let i = 0; i < att.length; i += 500) must(await supabase.from('attendance').upsert(att.slice(i, i + 500)))
+      const subs = coachDays(slots, data.coaches, data.overrides || [])
+      for (let i = 0; i < subs.set.length; i += 500) must(await supabase.from('course_coach_overrides').upsert(subs.set.slice(i, i + 500).map((s) => ({ box_id: box.id, ...s }))))
+      for (const s of subs.unset) must(await supabase.from('course_coach_overrides').delete().eq('course_id', s.course_id).eq('day', s.day))
       if (newTrials.length) must(await supabase.from('trials').insert(newTrials.map((x) => ({ box_id: box.id, day: x.day, prospect: x.short, coach_id: x.coach_id, result: verdict(x) }))))
       const byDay = {}
       visits.forEach((v) => (byDay[v.day] = byDay[v.day] || []).push(v.id))
@@ -184,7 +203,7 @@ function Review({ sheet, onClose, box, data, types, reload, onBoxChange, toast, 
             <p className="sub">Vérifie le nombre de places : le taux de remplissage en dépend.</p>
             {fresh.map((x) => (
               <div className="prow" key={x.key}>
-                <label className="inline" style={{ flex: 1, minWidth: 200 }}><input type="checkbox" checked={x.on} disabled={x.full} onChange={(e) => setOff({ ...off, [x.key]: !e.target.checked })} /> <span><b>{slot(x)}</b> · {x.type}<span className="sub"> · {x.full ? 'déjà 3 cours à cette heure' : 'vu ' + nbDays(x) + ' fois'}</span></span></label>
+                <label className="inline" style={{ flex: 1, minWidth: 200 }}><input type="checkbox" checked={x.on} disabled={x.full} onChange={(e) => setOff({ ...off, [x.key]: !e.target.checked })} /> <span><b>{slot(x)}</b> · {x.type}<span className="sub"> · {x.full ? 'déjà 3 cours à cette heure' : 'vu ' + nbDays(x) + ' fois' + (topCoach(x.coaches) ? ' avec ' + topCoach(x.coaches) : '') + (moved(x) ? ' · même cours déjà au planning à ' + moved(x).start_time.slice(0, 5) : stopped(x) ? ' · semble arrêté depuis le ' + fmt(Object.keys(x.days).sort().pop()) : '')}</span></span></label>
                 <label className="inline"><input type="number" min="1" className="capin" aria-label={'Places ' + slot(x) + ' ' + x.type} value={caps[x.key] ?? (x.cap || 15)} onChange={(e) => setCaps({ ...caps, [x.key]: e.target.value })} /> places</label>
               </div>
             ))}
@@ -207,7 +226,8 @@ function Review({ sheet, onClose, box, data, types, reload, onBoxChange, toast, 
           {visits.length > 0 && <p className="sub">Dernière venue mise à jour pour {visits.length} adhérent{visits.length > 1 ? 's' : ''}.</p>}
 
           {p.unclear.length > 0 && <p className="notice">Non importé, car deux cours du même type ont lieu en même temps dans ton planning : {p.unclear.map(slot).join(', ')}.</p>}
-          {(read.later > 0 || read.skipped > 0) && <p className="sub">{[read.later > 0 && read.later + ' ligne(s) d’aujourd’hui ou à venir laissée(s) de côté', read.skipped > 0 && read.skipped + ' ligne(s) sans date ou heure lisible ignorée(s)'].filter(Boolean).join(' · ')}.</p>}
+          {strangers.length > 0 && <p className="notice">Pas de fiche pour {strangers.join(', ')} : ses cours seront importés sans son nom. Crée sa fiche dans Équipe avant d’importer pour les lui attribuer.</p>}
+          {(read.later > 0 || read.skipped > 0 || read.cancelled > 0 || read.empty > 0) && <p className="sub">{[read.cancelled > 0 && read.cancelled + ' cours annulé(s) non compté(s)', read.empty > 0 && read.empty + ' séance(s) sans présence notée laissée(s) de côté', read.later > 0 && read.later + ' ligne(s) d’aujourd’hui ou à venir laissée(s) de côté', read.skipped > 0 && read.skipped + ' ligne(s) sans date ou heure lisible ignorée(s)'].filter(Boolean).join(' · ')}.</p>}
           {replaced > 0 && <p className="notice">{replaced} chiffre{replaced > 1 ? 's' : ''} déjà saisi{replaced > 1 ? 's' : ''} ser{replaced > 1 ? 'ont' : 'a'} remplacé{replaced > 1 ? 's' : ''} par ceux du fichier.</p>}
           {canMove && <label className="inline"><input type="checkbox" checked={moveStart} onChange={(e) => setMoveStart(e.target.checked)} /> Démarrer le suivi du remplissage au {fmt(allDays[0])}, pour compter tout l’historique du fichier</label>}
         </>}
