@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import ImportSheet from '../components/ImportSheet'
 import LearnLink from '../components/LearnLink'
 import { supabase } from '../lib/supabase'
-import { JOURS, addDays, diffDays, fmt, hhmm, num, today, wdOf } from '../lib/dates'
+import { JOURS, addDays, diffDays, fmt, fmtShort, hhmm, num, today, wdOf } from '../lib/dates'
 import { DEFAULT_TYPES, PALETTE } from '../lib/method'
 import { Empty, Modal, Pill, TypeTag } from '../components/ui'
 
@@ -69,6 +69,35 @@ export default function Planning({ box, role, data, reload, toast, log, onBoxCha
     window.location.reload()
   }
 
+  // vue d'une vraie semaine : lue à la demande, pour remonter plus loin que les 3 mois déjà chargés
+  const monday = (d) => addDays(d, -wdOf(d))
+  const thisWeek = monday(today())
+  const [week, setWeek] = useState(null) // null = moyenne des 3 mois
+  const [real, setReal] = useState(null)
+  const [firstDay, setFirstDay] = useState(null)
+  const byWeek = mode === 'lecture' && role === 'owner' && week !== null
+  useEffect(() => {
+    if (role !== 'owner') return
+    let live = true
+    supabase.from('attendance').select('day').eq('box_id', box.id).order('day').limit(1).then(({ data: r }) => { if (live) setFirstDay(r?.[0]?.day || null) })
+    return () => { live = false }
+  }, [box.id, role, data])
+  useEffect(() => {
+    if (!week) return
+    let live = true
+    const q = (t) => supabase.from(t).select('*').eq('box_id', box.id).gte('day', week).lte('day', addDays(week, 6))
+    Promise.all([q('attendance'), q('course_coach_overrides')]).then(([a, o]) => {
+      if (!live) return
+      if (a.error || o.error) return toast((a.error || o.error).message)
+      const key = (x) => x.course_id + '|' + x.day
+      setReal({ week, present: Object.fromEntries(a.data.map((x) => [key(x), x.present])), coach: Object.fromEntries(o.data.map((x) => [key(x), x.coach_id])) })
+    })
+    return () => { live = false }
+  }, [week, box.id, data])
+  const loaded = byWeek && real && real.week === week ? real : null
+  const weekSum = loaded ? data.courses.reduce((m, c) => { const n = loaded.present[c.id + '|' + addDays(week, c.weekday)]; return n === undefined ? m : { n: m.n + 1, p: m.p + n, cap: m.cap + c.capacity } }, { n: 0, p: 0, cap: 0 }) : null
+  const go = (n) => setWeek(addDays(week, n * 7))
+
   const jourSuivi = settings.suivi_debut ? diffDays(today(), settings.suivi_debut) + 1 : null
 
   return (
@@ -92,9 +121,25 @@ export default function Planning({ box, role, data, reload, toast, log, onBoxCha
           </div>
         )}
 
+        {mode === 'lecture' && role === 'owner' && data.courses.length > 0 && (
+          <div className="weekbar">
+            <div className="seg">
+              <button className="rper" aria-pressed={!byWeek} onClick={() => setWeek(null)}>Moyenne sur 3 mois</button>
+              <button className="rper" aria-pressed={byWeek} onClick={() => byWeek || setWeek(thisWeek)}>Semaine par semaine</button>
+            </div>
+            {byWeek && <div className="weeknav">
+              <button className="btn small ghost" aria-label="Semaine précédente" disabled={!firstDay || week <= monday(firstDay)} onClick={() => go(-1)}>‹</button>
+              <b aria-live="polite">{fmtShort(week)} au {fmt(addDays(week, 6))}</b>
+              <button className="btn small ghost" aria-label="Semaine suivante" disabled={week >= thisWeek} onClick={() => go(1)}>›</button>
+              {week !== thisWeek && <button className="linkbtn" onClick={() => setWeek(thisWeek)}>Cette semaine</button>}
+            </div>}
+            {byWeek && <span className="sub">{!weekSum ? 'Chargement…' : weekSum.n ? weekSum.n + ' séance' + (weekSum.n > 1 ? 's' : '') + ' · ' + weekSum.p + ' présences · ' + num(weekSum.p / weekSum.cap * 100) + ' % de remplissage' : 'Aucune présence notée cette semaine'}</span>}
+          </div>
+        )}
+
         <div className="scroll">
           <table className="pgrid">
-            <thead><tr><th />{days.map((d) => <th key={d}>{JOURS[d]}</th>)}</tr></thead>
+            <thead><tr><th />{days.map((d) => <th key={d}>{JOURS[d]}{byWeek && <small className="wday">{fmtShort(addDays(week, d))}</small>}</th>)}</tr></thead>
             <tbody>
               {hours.map((h) => (
                 <tr key={h}>
@@ -114,6 +159,13 @@ export default function Planning({ box, role, data, reload, toast, log, onBoxCha
                     if (!cs.length) return <td key={d} />
                     return (
                       <td key={d}><div className={'pslot' + (cs.length > 1 ? ' multi' : '')}>{cs.map((c) => {
+                        if (byWeek) {
+                          const day = addDays(week, c.weekday), k = c.id + '|' + day, n = loaded?.present[k]
+                          const tag = <span className="tag" style={chip(c.type_name, types)}>{c.type_name}</span>
+                          const who = <CoachTag id={loaded?.coach[k] || c.coach_id} coaches={data.coaches} />
+                          if (n === undefined) return <div key={c.id} className="hcell nodata">{tag}<b>—</b><small>{!loaded ? '' : day > today() ? 'à venir' : day === today() ? 'aujourd’hui' : 'pas eu lieu ou pas noté'}</small>{day >= today() && who}</div>
+                          return <div key={c.id} className={'hcell ' + heat(n / c.capacity)}>{tag}<b>{n} / {c.capacity}</b><small>{num(n / c.capacity * 100)} %{loaded.coach[k] && loaded.coach[k] !== c.coach_id ? ' · remplacement' : ''}</small>{who}</div>
+                        }
                         const r = stats.per[c.id]
                         if (!r || !r.n) return <div key={c.id} className="hcell nodata"><span className="tag" style={chip(c.type_name, types)}>{c.type_name}</span><b>—</b><small>{c.label ? c.label + ' · ' : ''}pas de saisie</small><CoachTag id={c.coach_id} coaches={data.coaches} /></div>
                         return <div key={c.id} className={'hcell ' + heat(r.rate)} title={status(c, r).reco}><span className="tag" style={chip(c.type_name, types)}>{c.type_name}{c.test_since ? ' · test' : ''}</span><b>{num(r.rate * 100)} %</b><small>{num(r.avg, 1)} / {c.capacity} · {r.n} séances</small><CoachTag id={c.coach_id} coaches={data.coaches} /></div>

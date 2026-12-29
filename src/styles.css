@@ -517,3 +517,8 @@ label .warntxt{font-weight:600}
 .pslot .pchip{flex:1 0 auto;height:auto;padding:6px 8px;text-align:center}
 .pslot .pchip.mini{flex:0 0 auto;padding:0}
 .pslot .pchip b{font-size:15px;line-height:1.2}.pslot.multi .pchip b{font-size:14px}
+
+/* planning semaine par semaine */
+.weekbar{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin:14px 0 6px}
+.weeknav{display:flex;align-items:center;gap:8px}.weeknav b{min-width:170px;text-align:center;font-variant-numeric:tabular-nums}
+.pgrid .wday{display:block;font-family:var(--body);font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}
